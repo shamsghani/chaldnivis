@@ -9,11 +9,14 @@
   function createMusicEngine() {
     let ctx = null;
     let analyser = null;
+    let rawAnalyser = null;
     let playbackGain = null;
     let recordDest = null;
     let silentKeepAlive = null;
     let silentKeepAliveGain = null;
     let fftData = null;
+    let rawFftData = null;
+    let rawTimeData = null;
 
     // Persistent <audio> element connected ONCE via createMediaElementSource
     const audioEl = new Audio();
@@ -49,6 +52,8 @@
     // Output feature buffers
     const bands = new Float32Array(BAND_COUNT);
     const smoothBands = new Float32Array(BAND_COUNT);
+    const rawBands = new Float32Array(BAND_COUNT);
+    let rawModeWeights = new Float32Array(32);
 
     // Adaptive AGC, plate ring-down & beat/snare/drop detector state
     let avgBass = 0.16;
@@ -89,6 +94,13 @@
         analyser.minDecibels = -88;
         analyser.maxDecibels = -12;
 
+        // Parallel minimally-smoothed analyser for pure RAW AUDIO modal superposition
+        rawAnalyser = ctx.createAnalyser();
+        rawAnalyser.fftSize = FFT_SIZE;
+        rawAnalyser.smoothingTimeConstant = 0.18;
+        rawAnalyser.minDecibels = -85;
+        rawAnalyser.maxDecibels = -10;
+
         playbackGain = ctx.createGain();
         playbackGain.gain.value = playbackVolume;
 
@@ -104,8 +116,11 @@
           silentKeepAlive.start();
         }
         analyser.connect(recordDest);
+        analyser.connect(rawAnalyser);
 
         fftData = new Uint8Array(analyser.frequencyBinCount);
+        rawFftData = new Uint8Array(rawAnalyser.frequencyBinCount);
+        rawTimeData = new Float32Array(rawAnalyser.fftSize);
         recomputeBinRanges();
       }
       return ctx;
@@ -218,6 +233,9 @@
       if (analyser && recordDest) {
         analyser.connect(recordDest);
       }
+      if (analyser && rawAnalyser) {
+        analyser.connect(rawAnalyser);
+      }
       sourceType = null;
       ringLevel = 0;
       shortLevel = 0;
@@ -260,8 +278,9 @@
       audioEl.src = currentObjectUrl;
       audioEl.currentTime = 0;
 
-      // File -> analyser -> playbackGain -> destination & recordDest
+      // File -> analyser -> rawAnalyser, playbackGain -> destination & recordDest
       mediaElSource.connect(analyser);
+      analyser.connect(rawAnalyser);
       analyser.connect(recordDest);
       analyser.connect(playbackGain);
       playbackGain.connect(ctx.destination);
@@ -473,8 +492,9 @@
       }
       demoGain.gain.value = 0.68;
 
-      // Demo -> analyser -> playbackGain -> destination & recordDest
+      // Demo -> analyser -> rawAnalyser, playbackGain -> destination & recordDest
       demoGain.connect(analyser);
+      analyser.connect(rawAnalyser);
       analyser.connect(recordDest);
       analyser.connect(playbackGain);
       playbackGain.connect(ctx.destination);
@@ -532,6 +552,7 @@
       streamSource = ctx.createMediaStreamSource(stream);
       // NEVER connect microphone to ctx.destination (prevents feedback loop!)
       streamSource.connect(analyser);
+      analyser.connect(rawAnalyser);
       analyser.connect(recordDest);
       sourceType = 'mic';
 
@@ -585,6 +606,7 @@
       streamSource = ctx.createMediaStreamSource(stream);
       // NEVER connect captured system/tab audio to ctx.destination (avoids double audio / echo)
       streamSource.connect(analyser);
+      analyser.connect(rawAnalyser);
       analyser.connect(recordDest);
       sourceType = 'tab';
 
@@ -779,6 +801,111 @@
       };
     }
 
+    function avgRangeRaw(range, gain) {
+      let sum = 0;
+      const b0 = range[0];
+      const b1 = range[1];
+      let count = 0;
+      for (let i = b0; i <= b1; i++) {
+        sum += rawFftData[i];
+        count++;
+      }
+      if (count === 0) return 0;
+      return Math.min(1, (sum / (count * 255)) * gain);
+    }
+
+    // Pure un-AGC'd waveform RMS + direct FFT-bin modal superposition (zero synthetic beat/ring FX)
+    function analyzeRaw(modes, gain) {
+      const g = typeof gain === 'number' ? gain : 1.0;
+      const modeCount = modes ? modes.length : 0;
+      if (rawModeWeights.length < modeCount) {
+        rawModeWeights = new Float32Array(modeCount);
+      }
+      const active = Boolean(sourceType && rawAnalyser && rawFftData && rawTimeData);
+      const isPlaying =
+        active && (sourceType !== 'file' || (!audioEl.paused && !audioEl.ended));
+
+      if (!active || !isPlaying) {
+        rawBands.fill(0);
+        rawModeWeights.fill(0);
+        return {
+          active: active,
+          playing: false,
+          rawRms: 0,
+          modeWeights: rawModeWeights,
+          dominantIdx: 0,
+          bass: 0,
+          mids: 0,
+          highs: 0,
+          beatPulse: 0,
+          bands: rawBands
+        };
+      }
+
+      rawAnalyser.getFloatTimeDomainData(rawTimeData);
+      let sumSq = 0;
+      for (let i = 0; i < rawTimeData.length; i++) {
+        const s = rawTimeData[i];
+        sumSq += s * s;
+      }
+      const rawRms = Math.sqrt(sumSq / rawTimeData.length);
+
+      rawAnalyser.getByteFrequencyData(rawFftData);
+      const maxBin = rawFftData.length - 1;
+      let dominantIdx = 0;
+      let bestWeight = 0;
+
+      for (let k = 0; k < modeCount; k++) {
+        const f = modes[k].freq;
+        let fLow;
+        let fHigh;
+        if (k === 0) {
+          fLow = 40;
+          fHigh = f * 1.12;
+        } else {
+          const bw = Math.max(12, 0.032 * f);
+          fLow = f - bw;
+          fHigh = f + bw;
+        }
+        const b0 = Math.max(1, Math.min(maxBin, Math.floor(fLow / binFreqStep)));
+        const b1 = Math.max(b0, Math.min(maxBin, Math.ceil(fHigh / binFreqStep)));
+
+        let peak = 0;
+        let binSumSq = 0;
+        let count = 0;
+        for (let b = b0; b <= b1; b++) {
+          const mag = rawFftData[b] / 255;
+          if (mag > peak) peak = mag;
+          binSumSq += mag * mag;
+          count++;
+        }
+        const binRms = count > 0 ? Math.sqrt(binSumSq / count) : 0;
+        const w = Math.min(1.5, (peak * 0.55 + binRms * 0.45) * g);
+        rawModeWeights[k] = w;
+        if (w > bestWeight) {
+          bestWeight = w;
+          dominantIdx = k;
+        }
+      }
+
+      for (let i = 0; i < BAND_COUNT; i++) {
+        rawBands[i] = avgRangeRaw(bandBinRanges[i], g);
+      }
+
+      return {
+        active: true,
+        playing: true,
+        rawRms: rawRms,
+        modeWeights: rawModeWeights,
+        dominantIdx: dominantIdx,
+        bass: avgRangeRaw(bassRange, g),
+        mids: avgRangeRaw(midRange, g),
+        highs: avgRangeRaw(highRange, g),
+        beatPulse: 0,
+        bands: rawBands
+      };
+    }
+
     function setPlaybackVolume(v) {
       playbackVolume = Math.max(0, Math.min(1, v));
       if (playbackGain && ctx) {
@@ -854,6 +981,7 @@
       startTabAudio: startTabAudio,
       stop: stop,
       analyze: analyze,
+      analyzeRaw: analyzeRaw,
       setPlaybackVolume: setPlaybackVolume,
       togglePlay: togglePlay,
       seek: seek,

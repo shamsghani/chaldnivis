@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chladni Plate — Vibrating Sand Simulator</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0d11'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23d99b4e' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='5' fill='none' stroke='%23f2e5cc' stroke-width='1.2' opacity='0.8'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23d99b4e'/%3E%3C/svg%3E" />
+  <title>CHLADNI_TERM — Vibrating Plate Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000000'/%3E%3Crect x='2' y='2' width='28' height='28' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Crect x='11' y='11' width='10' height='10' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script defer src="js/physics.js"></script>
   <script defer src="js/audio.js"></script>
@@ -17,353 +20,559 @@
   <!-- Full-window audio drag-and-drop overlay -->
   <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
     <div class="drop-card">
-      <div class="drop-icon" aria-hidden="true">♪</div>
-      <div class="drop-title">Drop an audio file to visualize</div>
-      <div class="drop-sub">MP3, WAV, OGG, FLAC, M4A</div>
+      <div class="drop-title">&gt; DROP AUDIO FILE TO VISUALIZE</div>
+      <div class="drop-sub">MP3 / WAV / OGG / FLAC / M4A</div>
     </div>
   </div>
 
-  <div class="app-shell">
-    <!-- Main Interactive Stage -->
-    <main class="stage" aria-label="Chladni plate simulation stage">
-      <div class="stage-frame">
-        <canvas id="plateCanvas" width="800" height="800" aria-label="Vibrating Chladni plate with sand particles"></canvas>
-
-        <!-- Top-left floating HUD readout -->
-        <div class="hud-pill" aria-live="polite">
-          <div class="hud-item">
-            <span class="hud-label">FREQ</span>
-            <span class="hud-value" id="hudFreq">852 Hz</span>
-          </div>
-          <div class="hud-divider"></div>
-          <div class="hud-item">
-            <span class="hud-label">MODE</span>
-            <span class="hud-value" id="hudMode">(3, 5)+</span>
-          </div>
-          <div class="hud-divider"></div>
-          <div class="hud-item hud-lock">
-            <span class="lock-led" id="hudLockLed"></span>
-            <span class="hud-value" id="hudLockLabel">LOCK 100%</span>
-          </div>
-          <div class="hud-divider"></div>
-          <div class="hud-item">
-            <span class="hud-label">GRAINS</span>
-            <span class="hud-value" id="hudGrains">24,000</span>
-          </div>
+  <div class="term-shell">
+    <!-- Left Terminal Inspector Column -->
+    <aside class="term-left" aria-label="Terminal controls">
+      <!-- ASCII Emblem & Header Block -->
+      <header class="term-header">
+        <pre class="ascii-logo" aria-hidden="true">000000000000000000000
+000   000   000   000
+000 0   00000   0 000
+000   000   000   000
+000 0   00000   0 000
+000   000   000   000
+000000000000000000000</pre>
+        <div class="term-header-meta">
+          <h1 class="term-version">CHLADNI_TERM V1.0.0 — ACOUSTIC SIM</h1>
+          <p class="term-hint">NAVIGATE WITH MOUSE OR KEYS [SPACE/R/V/F]</p>
         </div>
-
-        <!-- Bottom-left floating toolbar -->
-        <div class="stage-toolbar" role="toolbar" aria-label="Canvas interaction tools">
-          <div class="segmented segmented-compact" role="group" aria-label="Pointer tool">
-            <button type="button" class="seg-btn active" data-tool="sprinkle" id="toolSprinkle" title="Pour sand where you drag">Sprinkle</button>
-            <button type="button" class="seg-btn" data-tool="stir" id="toolStir" title="Brush sand across the plate">Stir</button>
-          </div>
-          <button type="button" class="tool-btn" id="btnScatter" title="Redistribute sand uniformly (R)">Scatter <kbd>R</kbd></button>
-          <button type="button" class="tool-btn" id="btnPlayPause" title="Pause or resume simulation (Space)">Pause <kbd>Space</kbd></button>
-          <button type="button" class="tool-btn" id="btnCinema" title="Toggle cinema visualizer view (F)">Cinema <kbd>F</kbd></button>
-          <button type="button" class="tool-btn" id="btnSavePng" title="Download current plate image">Save PNG</button>
-          <button type="button" class="tool-btn rec-btn" id="btnRecord" title="Record visualization video with audio">
-            <span class="rec-dot" aria-hidden="true"></span>
-            <span id="recLabel">Record</span>
-          </button>
-        </div>
-
-        <!-- Subtle interaction hint -->
-        <div class="stage-hint" id="stageHint">Drag on plate to sprinkle sand</div>
-      </div>
-    </main>
-
-    <!-- Right Control Sidebar -->
-    <aside class="panel" aria-label="Simulation controls">
-      <header class="panel-header">
-        <div>
-          <h1 class="panel-title">Chladni Plate</h1>
-          <p class="panel-subtitle">Standing-wave nodal sand simulator</p>
-        </div>
-        <span class="plate-badge" id="plateBadge">ACOUSTIC LAB</span>
       </header>
 
-      <!-- 1. Plate Geometry -->
-      <section class="control-section">
-        <div class="section-head">
-          <h2 class="section-title">Plate Geometry</h2>
+      <!-- Live Telemetry Status Strip -->
+      <section class="term-status" aria-live="polite">
+        <div class="status-line">
+          <span class="status-diamond locked" id="hudLockLed" aria-hidden="true">◆</span>
+          <span class="status-text">
+            <span id="hudFreq">852 HZ</span>
+            <span class="status-sep">—</span>
+            <span id="hudMode">(3, 5)+</span>
+            <span class="status-sep">—</span>
+            <span id="hudLockLabel">LOCK 100%</span>
+            <span class="status-sep">—</span>
+            <span id="hudGrains">24,000</span> GR
+          </span>
         </div>
-        <div class="segmented" role="group" aria-label="Plate geometry">
-          <button type="button" class="seg-btn active" data-shape="square" id="shapeSquare">Square</button>
-          <button type="button" class="seg-btn" data-shape="circle" id="shapeCircle">Circle</button>
+        <div class="status-line status-sub">
+          <span class="status-k">SURFACE</span>
+          <span class="inline-swatch" id="hudPlateSwatch" style="background: #191e27;"></span>
+          <span id="hudPlateLabel">OBSIDIAN</span>
+          <span class="status-sep">/</span>
+          <span class="inline-swatch" id="hudSandSwatch" style="background: #f2e5cc;"></span>
+          <span id="hudSandLabel">QUARTZ</span>
         </div>
       </section>
 
-      <!-- 2. Driver Mode -->
-      <section class="control-section">
-        <div class="section-head">
-          <h2 class="section-title">Driver Mode</h2>
-        </div>
-        <div class="segmented" role="group" aria-label="Driver mode">
-          <button type="button" class="seg-btn active" data-driver="frequency" id="driverFreq">Frequency</button>
-          <button type="button" class="seg-btn" data-driver="mode" id="driverMode">Modes</button>
-          <button type="button" class="seg-btn" data-driver="music" id="driverMusic">Music</button>
-        </div>
+      <!-- Primary Terminal Tabs -->
+      <nav class="term-tabs" role="tablist" aria-label="Control sections">
+        <button type="button" role="tab" aria-selected="true" class="term-tab active" data-tab="driver" id="tabBtnDriver">DRIVER</button>
+        <button type="button" role="tab" aria-selected="false" class="term-tab" data-tab="physics" id="tabBtnPhysics">PHYSICS</button>
+        <button type="button" role="tab" aria-selected="false" class="term-tab" data-tab="surface" id="tabBtnSurface">SURFACE</button>
+        <button type="button" role="tab" aria-selected="false" class="term-tab" data-tab="presets" id="tabBtnPresets">PRESETS</button>
+      </nav>
 
-        <!-- Frequency Sweep Controls -->
-        <div id="freqControls" class="driver-pane">
-          <div class="control-row">
-            <label for="freqSlider">Frequency</label>
-            <span class="readout" id="freqReadout">852 Hz</span>
-          </div>
-          <input type="range" id="freqSlider" min="100" max="2400" step="1" value="852" />
-
-          <div class="spectrum-wrap">
-            <canvas id="spectrumCanvas" width="300" height="72" aria-label="Resonance spectrum peaks. Click or drag to tune."></canvas>
-            <div class="spectrum-axis">
-              <span>100 Hz</span>
-              <span>Resonance Spectrum</span>
-              <span>2400 Hz</span>
-            </div>
+      <!-- Scrollable Tab Body -->
+      <div class="term-body">
+        <!-- TAB 1: DRIVER -->
+        <section class="term-pane" id="tabDriver" role="tabpanel" aria-labelledby="tabBtnDriver">
+          <div class="term-subtabs" role="group" aria-label="Driver mode">
+            <button type="button" class="term-subtab active" data-driver="frequency" id="driverFreq">FREQUENCY</button>
+            <button type="button" class="term-subtab" data-driver="mode" id="driverMode">MODES</button>
+            <button type="button" class="term-subtab" data-driver="music" id="driverMusic">MUSIC</button>
           </div>
 
-          <div class="inline-actions">
-            <button type="button" class="secondary-btn" id="btnSnapResonance">Snap to Resonance</button>
-            <span class="nearest-mode" id="nearestModeLabel">Nearest: (3, 5)+</span>
-          </div>
-        </div>
-
-        <!-- Direct Mode Controls -->
-        <div id="modeControls" class="driver-pane" hidden>
-          <div class="control-row">
-            <label for="modeMSlider" id="modeMLabel">Mode m (nodal X)</label>
-            <span class="readout" id="modeMReadout">3</span>
-          </div>
-          <input type="range" id="modeMSlider" min="1" max="9" step="1" value="3" />
-
-          <div class="control-row">
-            <label for="modeNSlider" id="modeNLabel">Mode n (nodal Y)</label>
-            <span class="readout" id="modeNReadout">5</span>
-          </div>
-          <input type="range" id="modeNSlider" min="1" max="9" step="1" value="5" />
-
-          <!-- Square Symmetry Controls -->
-          <div id="squareSymmetryGroup">
-            <div class="control-row">
-              <label for="mixSlider">Symmetry / Phase Mix</label>
-              <span class="readout" id="mixReadout">+1.00</span>
-            </div>
-            <div class="segmented segmented-compact sym-toggle" role="group" aria-label="Symmetry sign">
-              <button type="button" class="seg-btn" data-mix="-1" id="symMinus">Antisymmetric −</button>
-              <button type="button" class="seg-btn active" data-mix="1" id="symPlus">Symmetric +</button>
-            </div>
-            <input type="range" id="mixSlider" min="-1" max="1" step="0.01" value="1" />
-          </div>
-
-          <!-- Circle Rotation Control -->
-          <div id="circleRotationGroup" hidden>
-            <div class="control-row">
-              <label for="rotationSlider">Rotation Angle</label>
-              <span class="readout" id="rotationReadout">0°</span>
-            </div>
-            <input type="range" id="rotationSlider" min="0" max="180" step="1" value="0" />
-          </div>
-        </div>
-
-        <!-- Music Visualizer Controls -->
-        <div id="musicControls" class="driver-pane" hidden>
-          <input type="file" id="audioFileInput" accept="audio/*" hidden />
-
-          <div class="source-grid" role="group" aria-label="Audio input source">
-            <button type="button" class="source-btn" id="srcFile">Audio File</button>
-            <button type="button" class="source-btn" id="srcDemo">Demo Beat</button>
-            <button type="button" class="source-btn" id="srcMic">Mic</button>
-            <button type="button" class="source-btn" id="srcTab">Tab Audio</button>
-          </div>
-
-          <div id="musicStatus" class="music-status" role="status" hidden></div>
-
-          <!-- Active Source / Mini Player Card -->
-          <div id="musicPlayerCard" class="player-card" hidden>
-            <div class="player-top">
-              <div class="player-title-wrap">
-                <span class="player-dot" id="playerDot"></span>
-                <span class="player-title" id="musicTrackTitle">No source</span>
+          <!-- Frequency Sweep Pane -->
+          <div id="freqControls" class="driver-pane">
+            <div class="term-row">
+              <span class="row-label">FREQUENCY</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <div class="row-stepper">
+                <button type="button" class="step-btn" id="freqPrev" aria-label="Decrease frequency">&lt;</button>
+                <span class="step-val" id="freqReadout">852 HZ</span>
+                <button type="button" class="step-btn" id="freqNext" aria-label="Increase frequency">&gt;</button>
               </div>
-              <button type="button" class="player-stop-btn" id="btnMusicStop" title="Stop audio source">Stop</button>
+            </div>
+            <div class="term-slider-row">
+              <input type="range" id="freqSlider" min="100" max="2400" step="1" value="852" aria-label="Frequency in Hz" />
             </div>
 
-            <div id="musicFileTransport" class="player-transport" hidden>
-              <button type="button" class="player-icon-btn" id="btnMusicPlayPause" title="Play / Pause track">Pause</button>
-              <input type="range" id="musicSeek" min="0" max="100" step="0.1" value="0" aria-label="Track seek position" />
-              <span class="player-time" id="musicTimeReadout">0:00 / 0:00</span>
-              <button type="button" class="player-icon-btn" id="btnMusicLoop" aria-pressed="false" title="Toggle loop">Loop</button>
+            <div class="term-blank"></div>
+
+            <div class="term-frame">
+              <canvas id="spectrumCanvas" width="400" height="72" aria-label="Resonance spectrum peaks. Click or drag to tune."></canvas>
+              <div class="term-frame-axis">
+                <span>100 HZ</span>
+                <span>RESONANCE SPECTRUM</span>
+                <span>2400 HZ</span>
+              </div>
             </div>
 
-            <div id="musicVolumeRow" class="player-vol-row" hidden>
-              <label for="musicVolumeSlider">Volume</label>
-              <input type="range" id="musicVolumeSlider" min="0" max="100" step="1" value="78" />
-              <span class="readout" id="musicVolumeReadout">78%</span>
+            <div class="term-blank"></div>
+
+            <div class="term-row">
+              <span class="row-label">RESONANCE</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <button type="button" class="row-action-btn" id="btnSnapResonance">SNAP TO PEAK</button>
+            </div>
+            <div class="term-note" id="nearestModeLabel">NEAREST: (3, 5)+</div>
+          </div>
+
+          <!-- Direct Modes Pane -->
+          <div id="modeControls" class="driver-pane" hidden>
+            <div class="term-row">
+              <span class="row-label" id="modeMLabel">MODE M (NODAL X)</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <div class="row-stepper">
+                <button type="button" class="step-btn" id="modeMPrev" aria-label="Decrease mode m">&lt;</button>
+                <span class="step-val" id="modeMReadout">3</span>
+                <button type="button" class="step-btn" id="modeMNext" aria-label="Increase mode m">&gt;</button>
+              </div>
+            </div>
+            <div class="term-slider-row">
+              <input type="range" id="modeMSlider" min="1" max="9" step="1" value="3" aria-label="Mode m" />
+            </div>
+
+            <div class="term-row">
+              <span class="row-label" id="modeNLabel">MODE N (NODAL Y)</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <div class="row-stepper">
+                <button type="button" class="step-btn" id="modeNPrev" aria-label="Decrease mode n">&lt;</button>
+                <span class="step-val" id="modeNReadout">5</span>
+                <button type="button" class="step-btn" id="modeNNext" aria-label="Increase mode n">&gt;</button>
+              </div>
+            </div>
+            <div class="term-slider-row">
+              <input type="range" id="modeNSlider" min="1" max="9" step="1" value="5" aria-label="Mode n" />
+            </div>
+
+            <div class="term-blank"></div>
+
+            <!-- Square Symmetry Controls -->
+            <div id="squareSymmetryGroup">
+              <div class="term-row">
+                <span class="row-label">SYMMETRY / MIX</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="symPrev" aria-label="Antisymmetric">&lt;</button>
+                  <span class="step-val" id="mixReadout">+1.00</span>
+                  <button type="button" class="step-btn" id="symNext" aria-label="Symmetric">&gt;</button>
+                </div>
+              </div>
+              <div class="term-slider-row">
+                <input type="range" id="mixSlider" min="-1" max="1" step="0.01" value="1" aria-label="Symmetry phase mix" />
+              </div>
+            </div>
+
+            <!-- Circle Rotation Control -->
+            <div id="circleRotationGroup" hidden>
+              <div class="term-row">
+                <span class="row-label">ROTATION ANGLE</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="rotPrev" aria-label="Rotate counter-clockwise">&lt;</button>
+                  <span class="step-val" id="rotationReadout">0°</span>
+                  <button type="button" class="step-btn" id="rotNext" aria-label="Rotate clockwise">&gt;</button>
+                </div>
+              </div>
+              <div class="term-slider-row">
+                <input type="range" id="rotationSlider" min="0" max="180" step="1" value="0" aria-label="Rotation angle in degrees" />
+              </div>
             </div>
           </div>
 
-          <!-- Live Spectrum Meter -->
-          <div class="music-meter-wrap">
-            <canvas id="musicVizCanvas" width="300" height="64" aria-label="Live audio spectrum analyzer"></canvas>
-            <div class="meter-pills">
-              <span class="meter-pill">BASS <b id="meterBass">0</b></span>
-              <span class="meter-pill">MID <b id="meterMid">0</b></span>
-              <span class="meter-pill">HIGH <b id="meterHigh">0</b></span>
-              <span class="meter-pill meter-beat"><span class="beat-led" id="meterBeatLed"></span>BEAT</span>
+          <!-- Music Visualizer Pane -->
+          <div id="musicControls" class="driver-pane" hidden>
+            <input type="file" id="audioFileInput" accept="audio/*" hidden />
+
+            <div class="term-grid-4" role="group" aria-label="Audio input source">
+              <button type="button" class="term-btn" id="srcFile">FILE</button>
+              <button type="button" class="term-btn" id="srcDemo">DEMO</button>
+              <button type="button" class="term-btn" id="srcMic">MIC</button>
+              <button type="button" class="term-btn" id="srcTab">TAB</button>
+            </div>
+
+            <div id="musicStatus" class="music-status" role="status" hidden></div>
+
+            <!-- Active Source / Mini Player Box -->
+            <div id="musicPlayerCard" class="player-card" hidden>
+              <div class="player-top">
+                <div class="player-title-wrap">
+                  <span class="status-diamond" id="playerDot" aria-hidden="true">◆</span>
+                  <span class="player-title" id="musicTrackTitle">NO SOURCE</span>
+                </div>
+                <button type="button" class="term-btn-inline" id="btnMusicStop" title="Stop audio source">STOP</button>
+              </div>
+
+              <div id="musicFileTransport" class="player-transport" hidden>
+                <button type="button" class="term-btn-inline" id="btnMusicPlayPause" title="Play / Pause track">PAUSE</button>
+                <input type="range" id="musicSeek" min="0" max="100" step="0.1" value="0" aria-label="Track seek position" />
+                <span class="player-time" id="musicTimeReadout">0:00 / 0:00</span>
+                <button type="button" class="term-btn-inline" id="btnMusicLoop" aria-pressed="false" title="Toggle loop">LOOP</button>
+              </div>
+
+              <div id="musicVolumeRow" class="player-vol-row" hidden>
+                <span class="player-vol-label">VOL</span>
+                <input type="range" id="musicVolumeSlider" min="0" max="100" step="1" value="78" aria-label="Music playback volume" />
+                <span class="player-time" id="musicVolumeReadout">78%</span>
+              </div>
+            </div>
+
+            <div class="term-blank"></div>
+
+            <!-- Monochrome Live Spectrum Meter -->
+            <div class="term-frame">
+              <canvas id="musicVizCanvas" width="400" height="58" aria-label="Live audio spectrum analyzer"></canvas>
+              <div class="term-frame-axis meter-pills">
+                <span>BASS <b id="meterBass">0</b></span>
+                <span>MID <b id="meterMid">0</b></span>
+                <span>HIGH <b id="meterHigh">0</b></span>
+                <span class="meter-beat"><span class="beat-sq" id="meterBeatLed"></span>BEAT</span>
+              </div>
+            </div>
+
+            <div class="term-blank"></div>
+
+            <div class="term-row">
+              <span class="row-label">REACTIVE STYLE</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <div class="row-stepper">
+                <button type="button" class="step-btn" id="musicStylePrev" aria-label="Previous reactive style">&lt;</button>
+                <span class="step-val" id="musicStyleReadout">BEAT MORPH</span>
+                <button type="button" class="step-btn" id="musicStyleNext" aria-label="Next reactive style">&gt;</button>
+              </div>
+            </div>
+
+            <div class="term-note" id="rawAudioNote" hidden>DIRECT FFT -&gt; EIGENMODE SUPERPOSITION (NO AGC / NO BEAT FX)</div>
+
+            <div class="term-row">
+              <span class="row-label" id="musicSensLabel">SENSITIVITY</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <div class="row-stepper">
+                <button type="button" class="step-btn" id="musicSensPrev" aria-label="Decrease sensitivity">&lt;</button>
+                <span class="step-val" id="musicSensReadout">140%</span>
+                <button type="button" class="step-btn" id="musicSensNext" aria-label="Increase sensitivity">&gt;</button>
+              </div>
+            </div>
+            <div class="term-slider-row">
+              <input type="range" id="musicSensSlider" min="40" max="300" step="5" value="140" aria-label="Music sensitivity" />
+            </div>
+
+            <div id="plateRingRow">
+              <div class="term-row">
+                <span class="row-label">PLATE RING</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="plateRingPrev" aria-label="Decrease plate ring decay">&lt;</button>
+                  <span class="step-val" id="plateRingReadout">320 MS</span>
+                  <button type="button" class="step-btn" id="plateRingNext" aria-label="Increase plate ring decay">&gt;</button>
+                </div>
+              </div>
+              <div class="term-slider-row">
+                <input type="range" id="plateRingSlider" min="50" max="700" step="10" value="320" aria-label="Plate ring decay time" />
+              </div>
+            </div>
+
+            <div id="beatHoldRow">
+              <div class="term-row">
+                <span class="row-label">BEAT HOLD</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="beatHoldPrev" aria-label="Decrease beat hold">&lt;</button>
+                  <span class="step-val" id="beatHoldReadout">4 BEATS</span>
+                  <button type="button" class="step-btn" id="beatHoldNext" aria-label="Increase beat hold">&gt;</button>
+                </div>
+              </div>
+              <div class="term-slider-row">
+                <input type="range" id="beatHoldSlider" min="1" max="8" step="1" value="4" aria-label="Beat hold count" />
+              </div>
+            </div>
+
+            <div id="kickScatterRow">
+              <div class="term-row">
+                <span class="row-label">KICK SCATTER</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="kickScatterPrev" aria-label="Decrease kick scatter">&lt;</button>
+                  <span class="step-val" id="kickScatterReadout">60%</span>
+                  <button type="button" class="step-btn" id="kickScatterNext" aria-label="Increase kick scatter">&gt;</button>
+                </div>
+              </div>
+              <div class="term-slider-row">
+                <input type="range" id="kickScatterSlider" min="0" max="100" step="1" value="60" aria-label="Kick scatter intensity" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: PHYSICS -->
+        <section class="term-pane" id="tabPhysics" role="tabpanel" aria-labelledby="tabBtnPhysics" hidden>
+          <div class="term-row">
+            <span class="row-label">PLATE GEOMETRY</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <div class="row-stepper">
+              <button type="button" class="step-btn" id="shapePrev" aria-label="Previous plate geometry">&lt;</button>
+              <span class="step-val" id="shapeReadout">SQUARE</span>
+              <button type="button" class="step-btn" id="shapeNext" aria-label="Next plate geometry">&gt;</button>
             </div>
           </div>
 
-          <!-- Reactive Style -->
-          <div class="control-row">
-            <label>Reactive Style</label>
-          </div>
-          <div class="segmented segmented-compact" role="group" aria-label="Reactive visualizer style">
-            <button type="button" class="seg-btn active" data-style="morph" id="styleMorph">Beat Morph</button>
-            <button type="button" class="seg-btn" data-style="edm" id="styleEdm">EDM</button>
-            <button type="button" class="seg-btn" data-style="bands" id="styleBands">3-Band</button>
-            <button type="button" class="seg-btn" data-style="sweep" id="styleSweep">Sweep</button>
-          </div>
-
-          <div class="control-row">
-            <label for="musicSensSlider">Sensitivity</label>
-            <span class="readout" id="musicSensReadout">140%</span>
-          </div>
-          <input type="range" id="musicSensSlider" min="40" max="300" step="5" value="140" />
-
-          <div class="control-row">
-            <label for="plateRingSlider">Plate Ring</label>
-            <span class="readout" id="plateRingReadout">320 ms</span>
-          </div>
-          <input type="range" id="plateRingSlider" min="50" max="700" step="10" value="320" />
-
-          <div id="beatHoldRow">
-            <div class="control-row">
-              <label for="beatHoldSlider">Beat Hold</label>
-              <span class="readout" id="beatHoldReadout">4 beats</span>
+          <div class="term-row">
+            <span class="row-label">SAND PHYSICS</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <div class="row-stepper">
+              <button type="button" class="step-btn" id="sandPhysicsPrev" aria-label="Previous sand physics mode">&lt;</button>
+              <span class="step-val" id="sandPhysicsReadout">COLLISIONS</span>
+              <button type="button" class="step-btn" id="sandPhysicsNext" aria-label="Next sand physics mode">&gt;</button>
             </div>
-            <input type="range" id="beatHoldSlider" min="1" max="8" step="1" value="4" />
           </div>
 
-          <div class="control-row">
-            <label for="kickScatterSlider">Kick Scatter</label>
-            <span class="readout" id="kickScatterReadout">60%</span>
+          <div class="term-blank"></div>
+
+          <div class="term-row">
+            <span class="row-label">DRIVE AMPLITUDE</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <div class="row-stepper">
+              <button type="button" class="step-btn" id="drivePrev" aria-label="Decrease drive amplitude">&lt;</button>
+              <span class="step-val" id="driveReadout">120%</span>
+              <button type="button" class="step-btn" id="driveNext" aria-label="Increase drive amplitude">&gt;</button>
+            </div>
           </div>
-          <input type="range" id="kickScatterSlider" min="0" max="100" step="1" value="60" />
-        </div>
-      </section>
-
-      <!-- 3. Curated Presets -->
-      <section class="control-section">
-        <div class="section-head">
-          <h2 class="section-title">Curated Presets</h2>
-          <span class="section-meta" id="presetShapeLabel">Square</span>
-        </div>
-        <div class="preset-grid" id="presetGrid" role="group" aria-label="Chladni pattern presets"></div>
-      </section>
-
-      <!-- 4. Vibration & Sand -->
-      <section class="control-section">
-        <div class="section-head">
-          <h2 class="section-title">Vibration &amp; Sand</h2>
-        </div>
-
-        <div class="control-row">
-          <label for="driveSlider">Drive Amplitude</label>
-          <span class="readout" id="driveReadout">120%</span>
-        </div>
-        <input type="range" id="driveSlider" min="0" max="350" step="1" value="120" />
-
-        <div class="control-row">
-          <label for="densitySlider">Sand Density</label>
-          <span class="readout" id="densityReadout">24,000</span>
-        </div>
-        <input type="range" id="densitySlider" min="6000" max="75000" step="1000" value="24000" />
-
-        <div class="control-row">
-          <label>Sand Physics</label>
-          <span class="readout" id="sandPhysicsReadout">Collisions</span>
-        </div>
-        <div class="segmented segmented-compact" role="group" aria-label="Sand physics mode">
-          <button type="button" class="seg-btn active" data-physics="collisions" id="physicsCollisions">Collisions</button>
-          <button type="button" class="seg-btn" data-physics="even" id="physicsEven">Anti-Clump</button>
-          <button type="button" class="seg-btn" data-physics="classic" id="physicsClassic">Classic</button>
-        </div>
-
-        <div class="toggle-row">
-          <label for="audioToggle" class="toggle-label">
-            <span>Audio Tone</span>
-            <span class="toggle-sub">Acoustic sine driver <kbd>M</kbd></span>
-          </label>
-          <button type="button" role="switch" aria-checked="false" class="switch" id="audioToggle">
-            <span class="switch-thumb"></span>
-          </button>
-        </div>
-
-        <div id="volumeWrap" class="volume-wrap" hidden>
-          <div class="control-row">
-            <label for="volumeSlider">Tone Volume</label>
-            <span class="readout" id="volumeReadout">28%</span>
+          <div class="term-slider-row">
+            <input type="range" id="driveSlider" min="0" max="350" step="1" value="120" aria-label="Drive amplitude" />
           </div>
-          <input type="range" id="volumeSlider" min="0" max="100" step="1" value="28" />
-        </div>
-      </section>
 
-      <!-- 5. Appearance -->
-      <section class="control-section">
-        <div class="section-head">
-          <h2 class="section-title">Appearance</h2>
-          <span class="section-meta"><kbd>V</kbd> view</span>
-        </div>
-
-        <div class="segmented" role="group" aria-label="View mode" style="margin-bottom: 12px;">
-          <button type="button" class="seg-btn active" data-view="sand" id="viewSand">Sand</button>
-          <button type="button" class="seg-btn" data-view="thermal" id="viewThermal">Thermal</button>
-          <button type="button" class="seg-btn" data-view="hybrid" id="viewHybrid">Hybrid</button>
-        </div>
-
-        <div id="sandMaterialGroup">
-          <div class="swatch-label-row">
-            <span>Sand Material</span>
-            <span class="readout" id="themeName">Quartz</span>
+          <div class="term-row">
+            <span class="row-label">SAND DENSITY</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <div class="row-stepper">
+              <button type="button" class="step-btn" id="densityPrev" aria-label="Decrease sand density">&lt;</button>
+              <span class="step-val" id="densityReadout">24,000</span>
+              <button type="button" class="step-btn" id="densityNext" aria-label="Increase sand density">&gt;</button>
+            </div>
           </div>
-          <div class="swatch-grid" role="group" aria-label="Sand material color">
-            <button type="button" class="swatch-btn active" data-theme="quartz" title="Quartz — warm ivory">
-              <span class="swatch-dot" style="background: #f2e5cc;"></span>
-              <span>Quartz</span>
-            </button>
-            <button type="button" class="swatch-btn" data-theme="brass" title="Brass — warm gold">
-              <span class="swatch-dot" style="background: #e6b35c;"></span>
-              <span>Brass</span>
-            </button>
-            <button type="button" class="swatch-btn" data-theme="salt" title="Salt — crisp white">
-              <span class="swatch-dot" style="background: #eef3f8;"></span>
-              <span>Salt</span>
-            </button>
-            <button type="button" class="swatch-btn" data-theme="phosphor" title="Phosphor — luminous cyan">
-              <span class="swatch-dot" style="background: #7cf7e4;"></span>
-              <span>Phosphor</span>
-            </button>
-            <button type="button" class="swatch-btn swatch-btn-wide" data-theme="kinetic" title="Kinetic — black sand on black plate, glows electric cyan when moving">
-              <span class="swatch-main">
-                <span class="swatch-dot swatch-dot-kinetic"></span>
-                <span>Kinetic</span>
+          <div class="term-slider-row">
+            <input type="range" id="densitySlider" min="6000" max="75000" step="1000" value="24000" aria-label="Sand grain density" />
+          </div>
+
+          <div class="term-blank"></div>
+
+          <div class="term-row">
+            <span class="row-label">AUDIO TONE [M]</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <div class="row-stepper">
+              <button type="button" class="step-btn" id="audioTogglePrev" aria-label="Turn audio tone off">&lt;</button>
+              <button type="button" class="step-val-btn" id="audioToggle" role="switch" aria-checked="false">OFF</button>
+              <button type="button" class="step-btn" id="audioToggleNext" aria-label="Turn audio tone on">&gt;</button>
+            </div>
+          </div>
+
+          <div id="volumeWrap" class="term-subrow is-disabled">
+            <div class="term-row">
+              <span class="row-label">TONE VOLUME</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <div class="row-stepper">
+                <button type="button" class="step-btn" id="volumePrev" aria-label="Decrease tone volume">&lt;</button>
+                <span class="step-val" id="volumeReadout">28%</span>
+                <button type="button" class="step-btn" id="volumeNext" aria-label="Increase tone volume">&gt;</button>
+              </div>
+            </div>
+            <div class="term-slider-row">
+              <input type="range" id="volumeSlider" min="0" max="100" step="1" value="28" aria-label="Audio tone volume" />
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: SURFACE -->
+        <section class="term-pane" id="tabSurface" role="tabpanel" aria-labelledby="tabBtnSurface" hidden>
+          <div class="term-row">
+            <span class="row-label">VIEW MODE [V]</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <div class="row-stepper">
+              <button type="button" class="step-btn" id="viewModePrev" aria-label="Previous view mode">&lt;</button>
+              <span class="step-val" id="viewModeReadout">SAND</span>
+              <button type="button" class="step-btn" id="viewModeNext" aria-label="Next view mode">&gt;</button>
+            </div>
+          </div>
+
+          <div class="term-subrow" id="fieldToggleRow">
+            <div class="term-row">
+              <span class="row-label">WAVE FIELD [H]</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <div class="row-stepper">
+                <button type="button" class="step-btn" id="fieldTogglePrev" aria-label="Hide wave field">&lt;</button>
+                <button type="button" class="step-val-btn" id="fieldToggle" role="switch" aria-checked="false">OFF</button>
+                <button type="button" class="step-btn" id="fieldToggleNext" aria-label="Show wave field">&gt;</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="term-blank"></div>
+
+          <div id="plateColorGroup">
+            <div class="term-section-line">
+              <span>PLATE COLOR</span>
+              <span class="swatch-label-right">
+                <span id="plateThemeName">OBSIDIAN</span>
+                <input type="color" class="color-picker-sq" id="customPlateColor" value="#191e27" title="Pick custom plate color" aria-label="Custom plate color" />
               </span>
-              <span class="swatch-hint">Glows on motion</span>
-            </button>
+            </div>
+            <div class="swatch-grid plate-swatch-grid" role="group" aria-label="Plate surface color">
+              <button type="button" class="swatch-btn active" data-plate-theme="obsidian" title="Obsidian — brushed dark steel">
+                <span class="swatch-sq" style="background: #191e27;"></span>
+                <span>OBSIDIAN</span>
+              </button>
+              <button type="button" class="swatch-btn" data-plate-theme="black" title="Pitch Black — matte pure black">
+                <span class="swatch-sq" style="background: #040507;"></span>
+                <span>BLACK</span>
+              </button>
+              <button type="button" class="swatch-btn" data-plate-theme="midnight" title="Midnight — deep anodized navy">
+                <span class="swatch-sq" style="background: #0e192d;"></span>
+                <span>MIDNIGHT</span>
+              </button>
+              <button type="button" class="swatch-btn" data-plate-theme="bronze" title="Bronze — dark aged bronze">
+                <span class="swatch-sq" style="background: #261b13;"></span>
+                <span>BRONZE</span>
+              </button>
+              <button type="button" class="swatch-btn" data-plate-theme="crimson" title="Oxblood — deep anodized burgundy">
+                <span class="swatch-sq" style="background: #251016;"></span>
+                <span>OXBLOOD</span>
+              </button>
+              <button type="button" class="swatch-btn" data-plate-theme="forest" title="Forest — deep emerald slate">
+                <span class="swatch-sq" style="background: #0e221c;"></span>
+                <span>FOREST</span>
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div class="toggle-row" id="fieldToggleRow">
-          <label for="fieldToggle" class="toggle-label">
-            <span>Show Wave Field</span>
-            <span class="toggle-sub">Standing-wave heatmap <kbd>H</kbd></span>
-          </label>
-          <button type="button" role="switch" aria-checked="false" class="switch" id="fieldToggle">
-            <span class="switch-thumb"></span>
+          <div class="term-blank"></div>
+
+          <div id="sandMaterialGroup">
+            <div class="term-section-line">
+              <span>SAND MATERIAL</span>
+              <span class="swatch-label-right">
+                <span id="themeName">QUARTZ</span>
+                <input type="color" class="color-picker-sq" id="customSandColor" value="#f2e5cc" title="Pick custom sand color" aria-label="Custom sand color" />
+              </span>
+            </div>
+            <div class="swatch-grid sand-swatch-grid" role="group" aria-label="Sand material color">
+              <button type="button" class="swatch-btn active" data-theme="quartz" title="Quartz — warm ivory">
+                <span class="swatch-sq" style="background: #f2e5cc;"></span>
+                <span>QUARTZ</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="brass" title="Brass — warm gold">
+                <span class="swatch-sq" style="background: #e6b35c;"></span>
+                <span>BRASS</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="salt" title="Salt — crisp white">
+                <span class="swatch-sq" style="background: #eef3f8;"></span>
+                <span>SALT</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="phosphor" title="Phosphor — luminous cyan">
+                <span class="swatch-sq" style="background: #7cf7e4;"></span>
+                <span>PHOSPHOR</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="ember" title="Ember — warm copper orange">
+                <span class="swatch-sq" style="background: #ff6b35;"></span>
+                <span>EMBER</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="rose" title="Rose — soft pink quartz">
+                <span class="swatch-sq" style="background: #f48fb1;"></span>
+                <span>ROSE</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="amethyst" title="Amethyst — violet crystal">
+                <span class="swatch-sq" style="background: #b88cff;"></span>
+                <span>AMETHYST</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="cobalt" title="Cobalt — bright azure">
+                <span class="swatch-sq" style="background: #54a0ff;"></span>
+                <span>COBALT</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="emerald" title="Emerald — crisp jade">
+                <span class="swatch-sq" style="background: #4cd97b;"></span>
+                <span>EMERALD</span>
+              </button>
+              <button type="button" class="swatch-btn" data-theme="onyx" title="Onyx — dark charcoal sand">
+                <span class="swatch-sq" style="background: #1a1f28;"></span>
+                <span>ONYX</span>
+              </button>
+              <button type="button" class="swatch-btn swatch-btn-wide" data-theme="kinetic" title="Kinetic — black sand on black plate, glows electric cyan when moving">
+                <span class="swatch-main">
+                  <span class="swatch-sq swatch-sq-kinetic"></span>
+                  <span>KINETIC</span>
+                </span>
+                <span class="swatch-hint">[GLOW]</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: PRESETS -->
+        <section class="term-pane" id="tabPresets" role="tabpanel" aria-labelledby="tabBtnPresets" hidden>
+          <div class="term-section-line">
+            <span>&gt; SELECT RESONANT MODE</span>
+            <span id="presetShapeLabel">SQUARE</span>
+          </div>
+          <div class="preset-grid" id="presetGrid" role="group" aria-label="Chladni pattern presets"></div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Right Interactive Plate Stage -->
+    <main class="stage" aria-label="Chladni plate simulation stage">
+      <!-- Top prompt + wireframe action bar -->
+      <div class="stage-topbar" role="toolbar" aria-label="Canvas interaction tools">
+        <span class="stage-prompt" id="stageHint">&gt; DRAG ON PLATE TO SPRINKLE SAND</span>
+        <div class="stage-actions">
+          <button type="button" class="stage-btn" id="btnToolToggle" title="Toggle pointer tool (Sprinkle / Stir)">TOOL: SPRINKLE</button>
+          <button type="button" class="stage-btn" id="btnScatter" title="Redistribute sand uniformly (R)">SCATTER</button>
+          <button type="button" class="stage-btn" id="btnPlayPause" title="Pause or resume simulation (Space)">PAUSE</button>
+          <button type="button" class="stage-btn" id="btnCinema" title="Enter true fullscreen mode (F)">FULLSCREEN</button>
+          <button type="button" class="stage-btn" id="btnSavePng" title="Download current plate image">PNG</button>
+          <button type="button" class="stage-btn rec-btn" id="btnRecord" title="Record visualization video with audio">
+            <span class="rec-dot" aria-hidden="true"></span>
+            <span id="recLabel">REC</span>
           </button>
         </div>
-      </section>
-    </aside>
+      </div>
+
+      <div class="stage-frame">
+        <canvas id="plateCanvas" width="800" height="800" aria-label="Vibrating Chladni plate with sand particles"></canvas>
+      </div>
+
+      <div class="stage-caption" id="stageCaption">800×800 // SQUARE // COLLISIONS</div>
+
+      <!-- Hover-only exit pill shown briefly on mouse movement in true fullscreen -->
+      <button type="button" class="fs-exit-btn" id="btnFsExit" title="Exit fullscreen (Esc or F)">EXIT FULLSCREEN [ESC]</button>
+    </main>
   </div>
+
+  <!-- Fixed Bottom Terminal Utility Strip -->
+  <footer class="term-footer">
+    <div class="help-anchor">
+      <div class="help-drawer" id="helpDrawer" hidden>
+        <div class="help-drawer-head">
+          <span>HELP</span>
+          <button type="button" class="term-btn-inline" id="btnHelpClose" aria-label="Close help">X</button>
+        </div>
+        <div class="help-drawer-body">
+          <p><strong>Plate Interaction:</strong> Drag on the plate to sprinkle sand or stir grains. In Thermal view, drag to stoke heat or quench metal.</p>
+          <p><strong>Music &amp; EDM:</strong> Open <em>Driver → Music</em> and pick Demo, Mic, Tab Audio, or drop any audio file onto the window. <em>EDM</em> mode adds plate ring-down decay, snare symmetry flips, and drop bursts.</p>
+          <p><strong>Physics &amp; Views:</strong> <em>Collisions</em> runs real grain-to-grain contacts. Cycle <em>Sand / Thermal / Hybrid</em> with <strong>V</strong>, try <em>Kinetic</em> for glowing black motion-sand, and press <strong>F</strong> for UI-free fullscreen.</p>
+          <p><strong>Recording:</strong> Click <strong>REC</strong> to export clean plate video muxed with live audio.</p>
+        </div>
+      </div>
+      <button type="button" class="help-toggle-btn" id="btnHelpToggle" aria-expanded="false">
+        <span>HELP</span>
+        <span id="helpChevron">^</span>
+      </button>
+    </div>
+    <div class="footer-keys">
+      [SPACE] PAUSE &nbsp; [R] SCATTER &nbsp; [V] VIEW &nbsp; [M] TONE &nbsp; [F] FULLSCREEN
+    </div>
+  </footer>
 </body>
 </html>

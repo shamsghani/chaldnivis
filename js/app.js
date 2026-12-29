@@ -6,35 +6,48 @@
   const MusicEngine = window.Chladni.Music.createMusicEngine();
   const Simulation = window.Chladni.Simulation;
 
-  // DOM References
+  // DOM References — Canvases
   const plateCanvas = document.getElementById('plateCanvas');
   const spectrumCanvas = document.getElementById('spectrumCanvas');
   const spectrumCtx = spectrumCanvas.getContext('2d');
   const musicVizCanvas = document.getElementById('musicVizCanvas');
   const musicVizCtx = musicVizCanvas.getContext('2d');
 
-  // HUD
+  // Status Telemetry
   const hudFreq = document.getElementById('hudFreq');
   const hudMode = document.getElementById('hudMode');
   const hudLockLed = document.getElementById('hudLockLed');
   const hudLockLabel = document.getElementById('hudLockLabel');
   const hudGrains = document.getElementById('hudGrains');
+  const hudPlateSwatch = document.getElementById('hudPlateSwatch');
+  const hudPlateLabel = document.getElementById('hudPlateLabel');
+  const hudSandSwatch = document.getElementById('hudSandSwatch');
+  const hudSandLabel = document.getElementById('hudSandLabel');
+  const stageCaption = document.getElementById('stageCaption');
 
-  // Toolbar
-  const toolSprinkle = document.getElementById('toolSprinkle');
-  const toolStir = document.getElementById('toolStir');
+  // Stage Controls
+  const btnToolToggle = document.getElementById('btnToolToggle');
   const btnScatter = document.getElementById('btnScatter');
   const btnPlayPause = document.getElementById('btnPlayPause');
   const btnCinema = document.getElementById('btnCinema');
+  const btnFsExit = document.getElementById('btnFsExit');
   const btnSavePng = document.getElementById('btnSavePng');
   const btnRecord = document.getElementById('btnRecord');
   const recLabel = document.getElementById('recLabel');
   const stageHint = document.getElementById('stageHint');
+  const stageFrame = document.querySelector('.stage-frame');
   const dropOverlay = document.getElementById('dropOverlay');
 
-  // Panel controls
-  const shapeSquare = document.getElementById('shapeSquare');
-  const shapeCircle = document.getElementById('shapeCircle');
+  // Primary Terminal Tabs
+  const primaryTabBtns = Array.prototype.slice.call(document.querySelectorAll('.term-tab'));
+  const tabPanes = {
+    driver: document.getElementById('tabDriver'),
+    physics: document.getElementById('tabPhysics'),
+    surface: document.getElementById('tabSurface'),
+    presets: document.getElementById('tabPresets')
+  };
+
+  // Driver Sub-tabs
   const driverFreq = document.getElementById('driverFreq');
   const driverMode = document.getElementById('driverMode');
   const driverMusic = document.getElementById('driverMusic');
@@ -42,27 +55,37 @@
   const modeControls = document.getElementById('modeControls');
   const musicControls = document.getElementById('musicControls');
 
+  // Frequency Controls
   const freqSlider = document.getElementById('freqSlider');
   const freqReadout = document.getElementById('freqReadout');
+  const freqPrev = document.getElementById('freqPrev');
+  const freqNext = document.getElementById('freqNext');
   const btnSnapResonance = document.getElementById('btnSnapResonance');
   const nearestModeLabel = document.getElementById('nearestModeLabel');
 
+  // Direct Mode Controls
   const modeMSlider = document.getElementById('modeMSlider');
   const modeNSlider = document.getElementById('modeNSlider');
   const modeMLabel = document.getElementById('modeMLabel');
   const modeNLabel = document.getElementById('modeNLabel');
   const modeMReadout = document.getElementById('modeMReadout');
   const modeNReadout = document.getElementById('modeNReadout');
+  const modeMPrev = document.getElementById('modeMPrev');
+  const modeMNext = document.getElementById('modeMNext');
+  const modeNPrev = document.getElementById('modeNPrev');
+  const modeNNext = document.getElementById('modeNNext');
 
   const squareSymmetryGroup = document.getElementById('squareSymmetryGroup');
-  const symMinus = document.getElementById('symMinus');
-  const symPlus = document.getElementById('symPlus');
+  const symPrev = document.getElementById('symPrev');
+  const symNext = document.getElementById('symNext');
   const mixSlider = document.getElementById('mixSlider');
   const mixReadout = document.getElementById('mixReadout');
 
   const circleRotationGroup = document.getElementById('circleRotationGroup');
   const rotationSlider = document.getElementById('rotationSlider');
   const rotationReadout = document.getElementById('rotationReadout');
+  const rotPrev = document.getElementById('rotPrev');
+  const rotNext = document.getElementById('rotNext');
 
   // Music Controls
   const audioFileInput = document.getElementById('audioFileInput');
@@ -87,45 +110,94 @@
   const meterMid = document.getElementById('meterMid');
   const meterHigh = document.getElementById('meterHigh');
   const meterBeatLed = document.getElementById('meterBeatLed');
-  const styleMorph = document.getElementById('styleMorph');
-  const styleEdm = document.getElementById('styleEdm');
-  const styleBands = document.getElementById('styleBands');
-  const styleSweep = document.getElementById('styleSweep');
+
+  const musicStylePrev = document.getElementById('musicStylePrev');
+  const musicStyleNext = document.getElementById('musicStyleNext');
+  const musicStyleReadout = document.getElementById('musicStyleReadout');
+  const rawAudioNote = document.getElementById('rawAudioNote');
+  const musicSensLabel = document.getElementById('musicSensLabel');
   const musicSensSlider = document.getElementById('musicSensSlider');
   const musicSensReadout = document.getElementById('musicSensReadout');
+  const musicSensPrev = document.getElementById('musicSensPrev');
+  const musicSensNext = document.getElementById('musicSensNext');
+  const plateRingRow = document.getElementById('plateRingRow');
   const plateRingSlider = document.getElementById('plateRingSlider');
   const plateRingReadout = document.getElementById('plateRingReadout');
+  const plateRingPrev = document.getElementById('plateRingPrev');
+  const plateRingNext = document.getElementById('plateRingNext');
   const beatHoldRow = document.getElementById('beatHoldRow');
   const beatHoldSlider = document.getElementById('beatHoldSlider');
   const beatHoldReadout = document.getElementById('beatHoldReadout');
+  const beatHoldPrev = document.getElementById('beatHoldPrev');
+  const beatHoldNext = document.getElementById('beatHoldNext');
+  const kickScatterRow = document.getElementById('kickScatterRow');
   const kickScatterSlider = document.getElementById('kickScatterSlider');
   const kickScatterReadout = document.getElementById('kickScatterReadout');
+  const kickScatterPrev = document.getElementById('kickScatterPrev');
+  const kickScatterNext = document.getElementById('kickScatterNext');
 
-  const presetGrid = document.getElementById('presetGrid');
-  const presetShapeLabel = document.getElementById('presetShapeLabel');
-
+  // Physics Controls
+  const shapePrev = document.getElementById('shapePrev');
+  const shapeNext = document.getElementById('shapeNext');
+  const shapeReadout = document.getElementById('shapeReadout');
+  const sandPhysicsPrev = document.getElementById('sandPhysicsPrev');
+  const sandPhysicsNext = document.getElementById('sandPhysicsNext');
+  const sandPhysicsReadout = document.getElementById('sandPhysicsReadout');
   const driveSlider = document.getElementById('driveSlider');
   const driveReadout = document.getElementById('driveReadout');
+  const drivePrev = document.getElementById('drivePrev');
+  const driveNext = document.getElementById('driveNext');
   const densitySlider = document.getElementById('densitySlider');
   const densityReadout = document.getElementById('densityReadout');
-  const sandPhysicsReadout = document.getElementById('sandPhysicsReadout');
-  const physicsCollisions = document.getElementById('physicsCollisions');
-  const physicsEven = document.getElementById('physicsEven');
-  const physicsClassic = document.getElementById('physicsClassic');
-
+  const densityPrev = document.getElementById('densityPrev');
+  const densityNext = document.getElementById('densityNext');
   const audioToggle = document.getElementById('audioToggle');
+  const audioTogglePrev = document.getElementById('audioTogglePrev');
+  const audioToggleNext = document.getElementById('audioToggleNext');
   const volumeWrap = document.getElementById('volumeWrap');
   const volumeSlider = document.getElementById('volumeSlider');
   const volumeReadout = document.getElementById('volumeReadout');
+  const volumePrev = document.getElementById('volumePrev');
+  const volumeNext = document.getElementById('volumeNext');
 
-  const viewSand = document.getElementById('viewSand');
-  const viewThermal = document.getElementById('viewThermal');
-  const viewHybrid = document.getElementById('viewHybrid');
-  const sandMaterialGroup = document.getElementById('sandMaterialGroup');
+  // Surface Controls
+  const viewModePrev = document.getElementById('viewModePrev');
+  const viewModeNext = document.getElementById('viewModeNext');
+  const viewModeReadout = document.getElementById('viewModeReadout');
   const fieldToggleRow = document.getElementById('fieldToggleRow');
-  const themeName = document.getElementById('themeName');
-  const swatchButtons = Array.prototype.slice.call(document.querySelectorAll('.swatch-btn'));
   const fieldToggle = document.getElementById('fieldToggle');
+  const fieldTogglePrev = document.getElementById('fieldTogglePrev');
+  const fieldToggleNext = document.getElementById('fieldToggleNext');
+  const sandMaterialGroup = document.getElementById('sandMaterialGroup');
+  const plateThemeName = document.getElementById('plateThemeName');
+  const customPlateColor = document.getElementById('customPlateColor');
+  const plateSwatchButtons = Array.prototype.slice.call(document.querySelectorAll('[data-plate-theme]'));
+  const themeName = document.getElementById('themeName');
+  const customSandColor = document.getElementById('customSandColor');
+  const swatchButtons = Array.prototype.slice.call(document.querySelectorAll('[data-theme]'));
+
+  // Presets
+  const presetGrid = document.getElementById('presetGrid');
+  const presetShapeLabel = document.getElementById('presetShapeLabel');
+
+  // Help Drawer
+  const btnHelpToggle = document.getElementById('btnHelpToggle');
+  const btnHelpClose = document.getElementById('btnHelpClose');
+  const helpDrawer = document.getElementById('helpDrawer');
+  const helpChevron = document.getElementById('helpChevron');
+
+  const SHAPE_ORDER = ['square', 'circle', 'screen'];
+  const PHYSICS_ORDER = ['collisions', 'even', 'classic'];
+  const PHYSICS_LABELS = { collisions: 'COLLISIONS', even: 'ANTI-CLUMP', classic: 'CLASSIC' };
+  const VIEW_ORDER = ['sand', 'thermal', 'hybrid'];
+  const STYLE_ORDER = ['morph', 'edm', 'bands', 'sweep', 'raw'];
+  const STYLE_LABELS = {
+    morph: 'BEAT MORPH',
+    edm: 'EDM',
+    bands: '3-BAND',
+    sweep: 'SWEEP',
+    raw: 'RAW AUDIO'
+  };
 
   // Application State
   const state = {
@@ -140,16 +212,17 @@
     density: 24000,
     sandPhysics: 'collisions', // 'collisions' | 'even' | 'classic'
     theme: 'quartz',
+    plateTheme: 'obsidian',
+    prevPlateTheme: 'obsidian',
     viewMode: 'sand', // 'sand' | 'thermal' | 'hybrid'
     showField: false,
     tool: 'sprinkle',
     running: true,
-    cinema: false,
+    fullscreen: false,
     activePresetId: 'starburst',
     resonanceLock: 1,
     effectiveFreq: 852,
     dominantMode: { freq: 852, m: 3, n: 5, mix: 1 },
-    // Music reactive settings
     musicStyle: 'morph', // 'morph' | 'edm' | 'bands' | 'sweep'
     musicSensitivity: 1.4,
     plateRingMs: 320,
@@ -157,7 +230,6 @@
     kickScatter: 0.6
   };
 
-  // Remember per-physics preferred grain densities for smooth 60 FPS switching
   let lastCollisionDensity = 24000;
   let lastDustDensity = 45000;
 
@@ -168,7 +240,6 @@
   // Cached grids for zero-trig/Bessel real-time music morphing
   const GRID_CELLS = Physics.GRID_SIZE * Physics.GRID_SIZE;
   const musicState = {
-    // Beat Morph double buffer
     gridA: new Float32Array(GRID_CELLS),
     gridB: new Float32Array(GRID_CELLS),
     modeA: null,
@@ -177,29 +248,50 @@
     morphDuration: 0.42,
     beatCount: 0,
     snareFlipGate: 0,
-    // 3-Band basis grids
     gridBass: new Float32Array(GRID_CELLS),
     gridMid: new Float32Array(GRID_CELLS),
     gridHigh: new Float32Array(GRID_CELLS),
     bandModes: [null, null, null],
     bandSwapSlot: 0,
     bandBeatCount: 0,
-    // Sweep tracker
     sweepFreq: 852,
     lastSweepFreq: -1,
-    // UI throttle
+    rawModeGrids: null,
+    rawModeShape: null,
     lastHudTime: 0,
     seeking: false,
     dragDepth: 0
   };
 
-  // Precompute spectrum curve frequencies for crisp rendering
+  function ensureRawModeGrids(shapeKey) {
+    if (musicState.rawModeGrids && musicState.rawModeShape === shapeKey) {
+      return musicState.rawModeGrids;
+    }
+    const modes = Physics.getModes(shapeKey);
+    const grids = new Array(modes.length);
+    for (let i = 0; i < modes.length; i++) {
+      grids[i] = new Float32Array(GRID_CELLS);
+      Physics.computeSingleModeGrid(shapeKey, modes[i], state.rotation, grids[i]);
+    }
+    musicState.rawModeGrids = grids;
+    musicState.rawModeShape = shapeKey;
+    return grids;
+  }
+
   const SPEC_SAMPLES = 240;
   const specFreqs = new Float32Array(SPEC_SAMPLES);
   for (let i = 0; i < SPEC_SAMPLES; i++) {
     specFreqs[i] = Physics.FREQ_MIN + (i / (SPEC_SAMPLES - 1)) * (Physics.FREQ_MAX - Physics.FREQ_MIN);
   }
-  let specValues = Physics.evaluateSpectrum(state.shape, specFreqs);
+  let specValues = Physics.evaluateSpectrum(state.shape === 'circle' ? 'circle' : 'square', specFreqs);
+
+  function toHexColor(r, g, b) {
+    const h = function (n) {
+      const s = Math.max(0, Math.min(255, Math.round(n))).toString(16);
+      return s.length < 2 ? '0' + s : s;
+    };
+    return '#' + h(r) + h(g) + h(b);
+  }
 
   function formatTime(sec) {
     if (!isFinite(sec) || sec < 0) return '0:00';
@@ -207,6 +299,12 @@
     const m = Math.floor(whole / 60);
     const s = whole % 60;
     return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function cycleList(list, current, delta) {
+    const idx = list.indexOf(current);
+    const next = (idx + delta + list.length) % list.length;
+    return list[next];
   }
 
   function showMusicStatus(message, isError) {
@@ -221,16 +319,42 @@
     musicStatus.classList.toggle('is-error', Boolean(isError));
   }
 
+  function updateSurfaceHUD() {
+    const pt = Simulation.PLATE_THEMES[state.plateTheme] || Simulation.PLATE_THEMES.obsidian;
+    const st = Simulation.THEMES[state.theme] || Simulation.THEMES.quartz;
+    hudPlateSwatch.style.background = toHexColor(pt.r, pt.g, pt.b);
+    hudPlateLabel.textContent = plateThemeName.textContent;
+    if (state.theme === 'kinetic') {
+      hudSandSwatch.style.background = '#000000';
+      hudSandSwatch.style.borderColor = '#38e8ff';
+    } else {
+      hudSandSwatch.style.background = toHexColor(st.r, st.g, st.b);
+      hudSandSwatch.style.borderColor = 'rgba(255,255,255,0.45)';
+    }
+    hudSandLabel.textContent = themeName.textContent;
+
+    const dom = sim.getDomain();
+    stageCaption.textContent =
+      dom.width +
+      '×' +
+      dom.height +
+      ' // ' +
+      state.shape.toUpperCase() +
+      ' // ' +
+      PHYSICS_LABELS[state.sandPhysics];
+  }
+
+  // Monochrome WALLHACK Terminal Spectrum Renderer
   function renderSpectrum() {
     const w = spectrumCanvas.width;
     const h = spectrumCanvas.height;
     const sCtx = spectrumCtx;
 
     sCtx.clearRect(0, 0, w, h);
-    sCtx.fillStyle = '#0c0f15';
+    sCtx.fillStyle = '#000000';
     sCtx.fillRect(0, 0, w, h);
 
-    sCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    sCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
     sCtx.lineWidth = 1;
     for (let gy = 0.25; gy < 1; gy += 0.25) {
       const y = Math.round(h * gy) + 0.5;
@@ -244,10 +368,6 @@
     const padBottom = 4;
     const usableH = h - padTop - padBottom;
 
-    const grad = sCtx.createLinearGradient(0, padTop, 0, h);
-    grad.addColorStop(0, 'rgba(217, 155, 78, 0.42)');
-    grad.addColorStop(1, 'rgba(217, 155, 78, 0.02)');
-
     sCtx.beginPath();
     sCtx.moveTo(0, h - padBottom);
     for (let i = 0; i < SPEC_SAMPLES; i++) {
@@ -257,7 +377,7 @@
     }
     sCtx.lineTo(w, h - padBottom);
     sCtx.closePath();
-    sCtx.fillStyle = grad;
+    sCtx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     sCtx.fill();
 
     sCtx.beginPath();
@@ -267,42 +387,41 @@
       if (i === 0) sCtx.moveTo(x, y);
       else sCtx.lineTo(x, y);
     }
-    sCtx.strokeStyle = 'rgba(233, 180, 110, 0.78)';
-    sCtx.lineWidth = 1.4;
+    sCtx.strokeStyle = '#ffffff';
+    sCtx.lineWidth = 1.25;
     sCtx.stroke();
 
-    const modes = Physics.getModes(state.shape);
+    const modes = Physics.getModes(state.shape === 'circle' ? 'circle' : 'square');
     for (let i = 0; i < modes.length; i++) {
       const x = ((modes[i].freq - Physics.FREQ_MIN) / (Physics.FREQ_MAX - Physics.FREQ_MIN)) * w;
-      sCtx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      sCtx.fillStyle = 'rgba(255, 255, 255, 0.28)';
       sCtx.fillRect(Math.round(x), h - padBottom - 4, 1, 4);
     }
 
     const curX = ((state.freq - Physics.FREQ_MIN) / (Physics.FREQ_MAX - Physics.FREQ_MIN)) * w;
-    sCtx.strokeStyle = state.resonanceLock > 0.72 ? '#58d68d' : '#f4c67c';
-    sCtx.lineWidth = 1.8;
+    const isLocked = state.resonanceLock > 0.72;
+    sCtx.strokeStyle = isLocked ? '#22c55e' : '#ffffff';
+    sCtx.lineWidth = 1.5;
     sCtx.beginPath();
-    sCtx.moveTo(curX, 2);
-    sCtx.lineTo(curX, h - 2);
+    sCtx.moveTo(curX, 0);
+    sCtx.lineTo(curX, h);
     sCtx.stroke();
 
-    sCtx.fillStyle = state.resonanceLock > 0.72 ? '#58d68d' : '#f4c67c';
-    sCtx.beginPath();
-    sCtx.arc(curX, 5, 3, 0, Math.PI * 2);
-    sCtx.fill();
+    sCtx.fillStyle = isLocked ? '#22c55e' : '#ffffff';
+    sCtx.fillRect(Math.round(curX) - 2, 2, 5, 5);
   }
 
+  // Monochrome WALLHACK Terminal Live Audio Meter
   function renderMusicMeter(features) {
     const w = musicVizCanvas.width;
     const h = musicVizCanvas.height;
     const mCtx = musicVizCtx;
 
     mCtx.clearRect(0, 0, w, h);
-    mCtx.fillStyle = '#0c0f15';
+    mCtx.fillStyle = '#000000';
     mCtx.fillRect(0, 0, w, h);
 
-    // Subtle baseline grid
-    mCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    mCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
     mCtx.lineWidth = 1;
     mCtx.beginPath();
     mCtx.moveTo(0, Math.round(h * 0.5) + 0.5);
@@ -320,19 +439,13 @@
       const bh = val * usableH;
       const x = gap + i * (barW + gap);
       const y = h - 4 - bh;
-
-      const t = i / (count - 1);
-      // Warm amber bass -> brass mids -> pale phosphor/gold highs
-      const r = Math.round(230 - t * 35);
-      const g = Math.round(145 + t * 72 + features.beatPulse * 28);
-      const b = Math.round(70 + t * 115 + features.beatPulse * 20);
-      mCtx.fillStyle = 'rgba(' + Math.min(255, r) + ',' + Math.min(255, g) + ',' + Math.min(255, b) + ',0.88)';
-      mCtx.fillRect(x, y, barW, bh);
+      const alpha = Math.min(1, 0.45 + val * 0.55);
+      mCtx.fillStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(2) + ')';
+      mCtx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.floor(barW)), Math.round(bh));
     }
 
-    // Subtle bottom beat glow bar
-    if (features.beatPulse > 0.05) {
-      mCtx.fillStyle = 'rgba(255, 207, 112, ' + (features.beatPulse * 0.55).toFixed(3) + ')';
+    if (features.beatPulse > 0.08) {
+      mCtx.fillStyle = features.beatPulse > 0.5 ? '#22c55e' : 'rgba(255, 255, 255, 0.65)';
       mCtx.fillRect(0, h - 2, w, 2);
     }
 
@@ -344,23 +457,23 @@
 
   function updateHUD(beatPulse) {
     const roundedFreq = Math.round(state.effectiveFreq);
-    hudFreq.textContent = roundedFreq + ' Hz';
-    freqReadout.textContent = Math.round(state.freq) + ' Hz';
+    hudFreq.textContent = roundedFreq + ' HZ';
+    freqReadout.textContent = Math.round(state.freq) + ' HZ';
 
     const dom = state.dominantMode;
     const modeText = Physics.formatModeLabel(
-      state.shape,
+      state.shape === 'circle' ? 'circle' : 'square',
       dom.m,
       dom.n,
       typeof dom.mix === 'number' ? dom.mix : state.mix
     );
     hudMode.textContent = modeText;
 
-    hudLockLed.classList.remove('locked', 'partial');
+    hudLockLed.classList.remove('locked', 'partial', 'live');
     if (state.driverMode === 'music') {
       const src = MusicEngine.getSourceType();
       hudLockLabel.textContent = src ? 'MUSIC LIVE' : 'MUSIC IDLE';
-      if (src && (beatPulse || 0) > 0.4) {
+      if (src && (beatPulse || 0) > 0.35) {
         hudLockLed.classList.add('locked');
       } else if (src) {
         hudLockLed.classList.add('partial');
@@ -380,20 +493,14 @@
 
     hudGrains.textContent = state.density.toLocaleString();
 
-    const nearest = Physics.findNearestMode(state.shape, state.freq);
+    const nearest = Physics.findNearestMode(state.shape === 'circle' ? 'circle' : 'square', state.freq);
     nearestModeLabel.textContent =
-      'Nearest: ' + Physics.formatModeLabel(state.shape, nearest.m, nearest.n, nearest.mix);
+      'NEAREST: ' + Physics.formatModeLabel(state.shape === 'circle' ? 'circle' : 'square', nearest.m, nearest.n, nearest.mix);
   }
 
   function syncAudioEngine() {
-    // Always mute the manual sine wave oscillator when in Music Mode so it never clashes
     if (state.driverMode === 'music') {
-      AudioEngine.update({
-        freq: state.effectiveFreq,
-        drive: 0,
-        resonanceLock: 0,
-        running: false
-      });
+      AudioEngine.update({ freq: state.effectiveFreq, drive: 0, resonanceLock: 0, running: false });
       return;
     }
     AudioEngine.update({
@@ -426,7 +533,7 @@
     musicVolumeRow.hidden = !(src === 'file' || src === 'demo');
 
     if (isFile) {
-      btnMusicPlayPause.textContent = track.playing ? 'Pause' : 'Play';
+      btnMusicPlayPause.textContent = track.playing ? 'PAUSE' : 'PLAY';
       btnMusicLoop.setAttribute('aria-pressed', track.loop ? 'true' : 'false');
       if (!musicState.seeking && track.duration > 0) {
         musicSeek.max = String(track.duration);
@@ -436,9 +543,8 @@
     }
   }
 
-  // Pick a resonant mode biased by spectral centroid without repeating current mode
   function pickModeByCentroid(centroid, avoidMode) {
-    const modes = Physics.getModes(state.shape);
+    const modes = Physics.getModes(state.shape === 'circle' ? 'circle' : 'square');
     const maxIdx = modes.length - 1;
     const center = Math.max(0, Math.min(maxIdx, Math.round(centroid * maxIdx * 0.92)));
     const spread = Math.max(2, Math.floor(modes.length * 0.22));
@@ -456,7 +562,7 @@
   }
 
   function pickModeFromBand(bandIndex, avoidMode) {
-    const modes = Physics.getModes(state.shape);
+    const modes = Physics.getModes(state.shape === 'circle' ? 'circle' : 'square');
     const third = Math.floor(modes.length / 3);
     const start = bandIndex === 0 ? 0 : bandIndex === 1 ? third : third * 2;
     const end = bandIndex === 2 ? modes.length : start + third;
@@ -472,11 +578,11 @@
   }
 
   function initMusicBasisGrids() {
-    const modes = Physics.getModes(state.shape);
-    // Beat Morph pair
+    const shapeKey = state.shape === 'circle' ? 'circle' : 'square';
+    const modes = Physics.getModes(shapeKey);
     const initialMode =
       state.dominantMode && state.dominantMode.freq
-        ? Physics.findNearestMode(state.shape, state.dominantMode.freq)
+        ? Physics.findNearestMode(shapeKey, state.dominantMode.freq)
         : modes[Math.floor(modes.length * 0.45)];
     musicState.modeA = initialMode;
     musicState.modeB = initialMode;
@@ -484,32 +590,30 @@
     musicState.morphDuration = 0.42;
     musicState.beatCount = 0;
     musicState.snareFlipGate = 0;
-    Physics.computeSingleModeGrid(state.shape, initialMode, state.rotation, musicState.gridA);
+    Physics.computeSingleModeGrid(shapeKey, initialMode, state.rotation, musicState.gridA);
     musicState.gridB.set(musicState.gridA);
 
-    // 3-Band basis trio
     musicState.bandModes[0] = pickModeFromBand(0, null);
     musicState.bandModes[1] = pickModeFromBand(1, null);
     musicState.bandModes[2] = pickModeFromBand(2, null);
-    Physics.computeSingleModeGrid(state.shape, musicState.bandModes[0], state.rotation, musicState.gridBass);
-    Physics.computeSingleModeGrid(state.shape, musicState.bandModes[1], state.rotation, musicState.gridMid);
-    Physics.computeSingleModeGrid(state.shape, musicState.bandModes[2], state.rotation, musicState.gridHigh);
+    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[0], state.rotation, musicState.gridBass);
+    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[1], state.rotation, musicState.gridMid);
+    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[2], state.rotation, musicState.gridHigh);
     musicState.bandBeatCount = 0;
     musicState.bandSwapSlot = 0;
 
-    // Sweep tracker
     musicState.sweepFreq = state.freq;
     musicState.lastSweepFreq = -1;
 
-    // Show clean initial field immediately
-    Physics.blendFields([musicState.gridA], [1], state.shape, field);
+    Physics.blendFields([musicState.gridA], [1], shapeKey, field);
     sim.markFieldUpdated();
   }
 
   function rebuildField() {
+    const shapeKey = state.shape === 'circle' ? 'circle' : 'square';
     const info = Physics.computeField(
       {
-        shape: state.shape,
+        shape: shapeKey,
         driverMode: state.driverMode === 'mode' ? 'mode' : 'frequency',
         freq: state.freq,
         m: state.m,
@@ -533,8 +637,9 @@
   }
 
   function renderPresets() {
-    const presets = Physics.getPresets(state.shape);
-    presetShapeLabel.textContent = state.shape === 'circle' ? 'Circle' : 'Square';
+    const shapeKey = state.shape === 'circle' ? 'circle' : 'square';
+    const presets = Physics.getPresets(shapeKey);
+    presetShapeLabel.textContent = shapeKey === 'circle' ? 'CIRCLE' : state.shape === 'screen' ? 'SCREEN' : 'SQUARE';
     presetGrid.innerHTML = '';
 
     for (let i = 0; i < presets.length; i++) {
@@ -550,7 +655,7 @@
 
       const tagSpan = document.createElement('span');
       tagSpan.className = 'preset-tag';
-      tagSpan.textContent = p.freq + ' Hz';
+      tagSpan.textContent = p.freq + ' HZ';
 
       btn.appendChild(nameSpan);
       btn.appendChild(tagSpan);
@@ -576,8 +681,8 @@
       modeMSlider.max = '8';
       modeNSlider.min = '1';
       modeNSlider.max = '6';
-      modeMLabel.textContent = 'Mode m (diameters)';
-      modeNLabel.textContent = 'Mode n (circles)';
+      modeMLabel.textContent = 'MODE M (DIAMETERS)';
+      modeNLabel.textContent = 'MODE N (CIRCLES)';
       state.m = Math.max(0, Math.min(8, state.m));
       state.n = Math.max(1, Math.min(6, state.n));
       squareSymmetryGroup.hidden = true;
@@ -587,8 +692,8 @@
       modeMSlider.max = '9';
       modeNSlider.min = '1';
       modeNSlider.max = '9';
-      modeMLabel.textContent = 'Mode m (nodal X)';
-      modeNLabel.textContent = 'Mode n (nodal Y)';
+      modeMLabel.textContent = 'MODE M (NODAL X)';
+      modeNLabel.textContent = 'MODE N (NODAL Y)';
       state.m = Math.max(1, Math.min(9, state.m));
       state.n = Math.max(1, Math.min(9, state.n));
       squareSymmetryGroup.hidden = false;
@@ -602,11 +707,9 @@
 
     mixSlider.value = String(state.mix);
     mixReadout.textContent = (state.mix >= 0 ? '+' : '') + state.mix.toFixed(2);
-    symMinus.classList.toggle('active', state.mix < 0);
-    symPlus.classList.toggle('active', state.mix >= 0);
 
     rotationSlider.value = String(state.rotation);
-    rotationReadout.textContent = state.rotation + '\u00b0';
+    rotationReadout.textContent = state.rotation + '°';
   }
 
   function applyPreset(preset) {
@@ -621,19 +724,12 @@
     syncPresetHighlight();
 
     if (state.driverMode === 'music') {
-      if (state.musicStyle === 'morph') {
-        if (musicState.morphT < 1) {
-          Physics.blendFields(
-            [musicState.gridA, musicState.gridB],
-            [1 - musicState.morphT, musicState.morphT],
-            state.shape,
-            field
-          );
-          musicState.gridA.set(field.signedGrid);
-        }
-        musicState.modeB = preset;
-        Physics.computeSingleModeGrid(state.shape, preset, state.rotation, musicState.gridB);
-        musicState.morphT = 0;
+      if (!MusicEngine.getSourceType()) {
+        setDriverMode('frequency');
+        return;
+      }
+      if (state.musicStyle === 'morph' || state.musicStyle === 'edm') {
+        triggerMusicMorphTo(preset, 0.36);
         musicState.beatCount = 0;
       } else {
         musicState.sweepFreq = preset.freq;
@@ -647,19 +743,66 @@
     }
   }
 
+  function setPrimaryTab(tabKey) {
+    primaryTabBtns.forEach(function (btn) {
+      const active = btn.dataset.tab === tabKey;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    Object.keys(tabPanes).forEach(function (k) {
+      tabPanes[k].hidden = k !== tabKey;
+    });
+  }
+
+  primaryTabBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setPrimaryTab(btn.dataset.tab);
+    });
+  });
+
+  function measureStageAspect() {
+    if (!stageFrame) return window.innerWidth / Math.max(1, window.innerHeight);
+    const rect = stageFrame.getBoundingClientRect();
+    if (rect.width > 10 && rect.height > 10) {
+      return rect.width / rect.height;
+    }
+    return window.innerWidth / Math.max(1, window.innerHeight);
+  }
+
+  function syncScreenAspect() {
+    if (state.shape !== 'screen') return;
+    sim.resizeForAspect(measureStageAspect());
+    updateSurfaceHUD();
+  }
+
+  let resizeTimer = null;
+  window.addEventListener('resize', function () {
+    if (state.shape !== 'screen') return;
+    if (resizeTimer !== null) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(syncScreenAspect, 60);
+  });
+
   function setShape(nextShape) {
-    const normalized = nextShape === 'circle' ? 'circle' : 'square';
+    const normalized =
+      nextShape === 'circle' ? 'circle' : nextShape === 'screen' ? 'screen' : 'square';
     if (state.shape === normalized) return;
 
     state.shape = normalized;
-    shapeSquare.classList.toggle('active', normalized === 'square');
-    shapeCircle.classList.toggle('active', normalized === 'circle');
+    shapeReadout.textContent = normalized.toUpperCase();
+    document.body.classList.toggle('shape-screen', normalized === 'screen');
 
-    sim.setShape(normalized);
-    specValues = Physics.evaluateSpectrum(normalized, specFreqs);
+    requestAnimationFrame(function () {
+      const aspect = normalized === 'screen' ? measureStageAspect() : 1;
+      sim.setShape(normalized, aspect);
+      updateSurfaceHUD();
+    });
+    sim.setShape(normalized, normalized === 'screen' ? measureStageAspect() : 1);
+
+    const physShape = normalized === 'circle' ? 'circle' : 'square';
+    specValues = Physics.evaluateSpectrum(physShape, specFreqs);
 
     const defaultPreset =
-      normalized === 'circle' ? Physics.getPresets('circle')[2] : Physics.getPresets('square')[3];
+      physShape === 'circle' ? Physics.getPresets('circle')[2] : Physics.getPresets('square')[3];
     state.freq = defaultPreset.freq;
     state.m = defaultPreset.m;
     state.n = defaultPreset.n;
@@ -671,6 +814,7 @@
 
     syncModeSliders();
     renderPresets();
+    updateSurfaceHUD();
 
     if (state.driverMode === 'music') {
       initMusicBasisGrids();
@@ -697,7 +841,7 @@
     if (normalized === 'mode' && state.dominantMode) {
       state.m = state.dominantMode.m;
       state.n = state.dominantMode.n;
-      if (state.shape === 'square' && typeof state.dominantMode.mix === 'number') {
+      if (state.shape !== 'circle' && typeof state.dominantMode.mix === 'number') {
         state.mix = state.dominantMode.mix;
       }
       syncModeSliders();
@@ -708,7 +852,6 @@
       initMusicBasisGrids();
       syncPlayerCard();
       updateHUD(0);
-      // Render an idle spectrum frame right away
       renderMusicMeter({
         bass: 0,
         mids: 0,
@@ -726,32 +869,31 @@
 
   function setMusicStyle(nextStyle) {
     const normalized =
-      nextStyle === 'bands'
-        ? 'bands'
-        : nextStyle === 'sweep'
-        ? 'sweep'
-        : nextStyle === 'edm'
-        ? 'edm'
-        : 'morph';
+      STYLE_ORDER.indexOf(nextStyle) !== -1 ? nextStyle : 'morph';
     state.musicStyle = normalized;
-    styleMorph.classList.toggle('active', normalized === 'morph');
-    styleEdm.classList.toggle('active', normalized === 'edm');
-    styleBands.classList.toggle('active', normalized === 'bands');
-    styleSweep.classList.toggle('active', normalized === 'sweep');
-    beatHoldRow.hidden = normalized === 'sweep';
+    musicStyleReadout.textContent = STYLE_LABELS[normalized];
+
+    const isRaw = normalized === 'raw';
+    plateRingRow.hidden = isRaw;
+    kickScatterRow.hidden = isRaw;
+    beatHoldRow.hidden = normalized === 'sweep' || isRaw;
+    rawAudioNote.hidden = !isRaw;
+    musicSensLabel.textContent = isRaw ? 'PREAMP GAIN' : 'SENSITIVITY';
 
     if (normalized !== 'edm') {
       sim.setConvergeBias(1.0);
     }
 
     if (state.driverMode === 'music') {
-      if (normalized === 'sweep') {
+      if (isRaw) {
+        ensureRawModeGrids(state.shape === 'circle' ? 'circle' : 'square');
+      } else if (normalized === 'sweep') {
         musicState.lastSweepFreq = -1;
       } else if (normalized === 'morph' || normalized === 'edm') {
         musicState.morphT = 1;
         musicState.beatCount = 0;
         musicState.snareFlipGate = 0;
-        Physics.blendFields([musicState.gridA], [1], state.shape, field);
+        Physics.blendFields([musicState.gridA], [1], state.shape === 'circle' ? 'circle' : 'square', field);
         sim.markFieldUpdated();
       }
     }
@@ -760,17 +902,16 @@
   function updateStageHint() {
     if (state.viewMode === 'thermal') {
       stageHint.textContent =
-        state.tool === 'sprinkle' ? 'Drag on plate to stoke heat' : 'Drag on plate to quench metal';
+        state.tool === 'sprinkle' ? '> DRAG ON PLATE TO STOKE HEAT' : '> DRAG ON PLATE TO QUENCH METAL';
     } else {
       stageHint.textContent =
-        state.tool === 'sprinkle' ? 'Drag on plate to sprinkle sand' : 'Drag on plate to brush sand';
+        state.tool === 'sprinkle' ? '> DRAG ON PLATE TO SPRINKLE SAND' : '> DRAG ON PLATE TO BRUSH SAND';
     }
+    btnToolToggle.textContent = 'TOOL: ' + state.tool.toUpperCase();
   }
 
   function setTool(nextTool) {
     state.tool = nextTool === 'stir' ? 'stir' : 'sprinkle';
-    toolSprinkle.classList.toggle('active', state.tool === 'sprinkle');
-    toolStir.classList.toggle('active', state.tool === 'stir');
     updateStageHint();
   }
 
@@ -779,308 +920,16 @@
       nextMode === 'thermal' ? 'thermal' : nextMode === 'hybrid' ? 'hybrid' : 'sand';
     state.viewMode = normalized;
     sim.setViewMode(normalized);
-
-    viewSand.classList.toggle('active', normalized === 'sand');
-    viewThermal.classList.toggle('active', normalized === 'thermal');
-    viewHybrid.classList.toggle('active', normalized === 'hybrid');
+    viewModeReadout.textContent = normalized.toUpperCase();
 
     sandMaterialGroup.hidden = normalized === 'thermal';
-    fieldToggleRow.hidden = normalized !== 'sand';
+    fieldToggleRow.classList.toggle('is-disabled', normalized !== 'sand');
     updateStageHint();
   }
 
   function cycleViewMode() {
-    const order = ['sand', 'thermal', 'hybrid'];
-    const idx = order.indexOf(state.viewMode);
-    setViewMode(order[(idx + 1) % order.length]);
+    setViewMode(cycleList(VIEW_ORDER, state.viewMode, 1));
   }
-
-  function setRunning(nextRunning) {
-    state.running = Boolean(nextRunning);
-    btnPlayPause.innerHTML = state.running ? 'Pause <kbd>Space</kbd>' : 'Play <kbd>Space</kbd>';
-    btnPlayPause.classList.toggle('is-paused', !state.running);
-    syncAudioEngine();
-  }
-
-  function toggleCinema(forceState) {
-    const next = typeof forceState === 'boolean' ? forceState : !state.cinema;
-    state.cinema = next;
-    document.body.classList.toggle('cinema-mode', state.cinema);
-    btnCinema.classList.toggle('is-active', state.cinema);
-    btnCinema.innerHTML = state.cinema ? 'Exit <kbd>F</kbd>' : 'Cinema <kbd>F</kbd>';
-
-    if (state.cinema) {
-      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(function () {});
-      }
-    } else if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(function () {});
-    }
-  }
-
-  document.addEventListener('fullscreenchange', function () {
-    if (!document.fullscreenElement && state.cinema) {
-      // Keep graceful sync if user hits Esc from fullscreen
-      state.cinema = false;
-      document.body.classList.remove('cinema-mode');
-      btnCinema.classList.remove('is-active');
-      btnCinema.innerHTML = 'Cinema <kbd>F</kbd>';
-    }
-  });
-
-  function toggleAudio() {
-    const next = !AudioEngine.isEnabled();
-    const active = AudioEngine.setEnabled(next);
-    audioToggle.setAttribute('aria-checked', active ? 'true' : 'false');
-    volumeWrap.hidden = !active;
-    syncAudioEngine();
-  }
-
-  function toggleFieldOverlay() {
-    state.showField = !state.showField;
-    fieldToggle.setAttribute('aria-checked', state.showField ? 'true' : 'false');
-    sim.setShowField(state.showField);
-  }
-
-  async function handleAudioFile(file) {
-    if (!file) return;
-    if (state.driverMode !== 'music') {
-      setDriverMode('music');
-    }
-    showMusicStatus('Loading ' + file.name + '…', false);
-    const res = await MusicEngine.loadFile(file);
-    if (!res.ok) {
-      showMusicStatus(res.error || 'Could not play that audio file.', true);
-    } else if (res.message) {
-      showMusicStatus(res.message, false);
-    } else {
-      showMusicStatus('', false);
-    }
-    syncPlayerCard();
-  }
-
-  // Music engine callbacks
-  MusicEngine.setOnStateChange(function () {
-    syncPlayerCard();
-    updateHUD(0);
-  });
-
-  // Wire UI Events
-  shapeSquare.addEventListener('click', function () {
-    setShape('square');
-  });
-  shapeCircle.addEventListener('click', function () {
-    setShape('circle');
-  });
-
-  driverFreq.addEventListener('click', function () {
-    setDriverMode('frequency');
-  });
-  driverMode.addEventListener('click', function () {
-    setDriverMode('mode');
-  });
-  driverMusic.addEventListener('click', function () {
-    setDriverMode('music');
-  });
-
-  freqSlider.addEventListener('input', function () {
-    state.freq = Number(freqSlider.value);
-    state.activePresetId = null;
-    syncPresetHighlight();
-    rebuildField();
-  });
-
-  btnSnapResonance.addEventListener('click', function () {
-    const nearest = Physics.findNearestMode(state.shape, state.freq);
-    state.freq = nearest.freq;
-    state.m = nearest.m;
-    state.n = nearest.n;
-    if (state.shape === 'square') state.mix = nearest.mix;
-    freqSlider.value = String(state.freq);
-    syncModeSliders();
-    rebuildField();
-  });
-
-  modeMSlider.addEventListener('input', function () {
-    state.m = Number(modeMSlider.value);
-    modeMReadout.textContent = String(state.m);
-    state.activePresetId = null;
-    syncPresetHighlight();
-    rebuildField();
-  });
-
-  modeNSlider.addEventListener('input', function () {
-    state.n = Number(modeNSlider.value);
-    modeNReadout.textContent = String(state.n);
-    state.activePresetId = null;
-    syncPresetHighlight();
-    rebuildField();
-  });
-
-  symMinus.addEventListener('click', function () {
-    state.mix = -1;
-    state.activePresetId = null;
-    syncModeSliders();
-    syncPresetHighlight();
-    rebuildField();
-  });
-
-  symPlus.addEventListener('click', function () {
-    state.mix = 1;
-    state.activePresetId = null;
-    syncModeSliders();
-    syncPresetHighlight();
-    rebuildField();
-  });
-
-  mixSlider.addEventListener('input', function () {
-    state.mix = Number(mixSlider.value);
-    mixReadout.textContent = (state.mix >= 0 ? '+' : '') + state.mix.toFixed(2);
-    symMinus.classList.toggle('active', state.mix < 0);
-    symPlus.classList.toggle('active', state.mix >= 0);
-    state.activePresetId = null;
-    syncPresetHighlight();
-    rebuildField();
-  });
-
-  rotationSlider.addEventListener('input', function () {
-    state.rotation = Number(rotationSlider.value);
-    rotationReadout.textContent = state.rotation + '\u00b0';
-    rebuildField();
-  });
-
-  // Music UI wiring
-  srcFile.addEventListener('click', function () {
-    audioFileInput.value = '';
-    audioFileInput.click();
-  });
-
-  audioFileInput.addEventListener('change', function () {
-    const file = audioFileInput.files && audioFileInput.files[0];
-    if (file) handleAudioFile(file);
-  });
-
-  srcDemo.addEventListener('click', async function () {
-    showMusicStatus('', false);
-    const res = await MusicEngine.startDemo();
-    if (!res.ok) showMusicStatus(res.error || 'Could not start demo beat.', true);
-    syncPlayerCard();
-  });
-
-  srcMic.addEventListener('click', async function () {
-    showMusicStatus('Requesting microphone access…', false);
-    const res = await MusicEngine.startMic();
-    if (!res.ok) {
-      showMusicStatus(res.error || 'Microphone access failed.', true);
-    } else {
-      showMusicStatus('Listening to microphone (output muted to avoid feedback).', false);
-    }
-    syncPlayerCard();
-  });
-
-  srcTab.addEventListener('click', async function () {
-    showMusicStatus('Pick a tab or screen and check "Share audio".', false);
-    const res = await MusicEngine.startTabAudio();
-    if (!res.ok) {
-      showMusicStatus(res.error || 'Tab audio capture failed.', true);
-    } else {
-      showMusicStatus('', false);
-    }
-    syncPlayerCard();
-  });
-
-  btnMusicStop.addEventListener('click', function () {
-    MusicEngine.stop();
-    showMusicStatus('', false);
-    syncPlayerCard();
-  });
-
-  btnMusicPlayPause.addEventListener('click', function () {
-    MusicEngine.togglePlay();
-    syncPlayerCard();
-  });
-
-  btnMusicLoop.addEventListener('click', function () {
-    const track = MusicEngine.getTrackState();
-    MusicEngine.setLoop(!track.loop);
-    syncPlayerCard();
-  });
-
-  musicSeek.addEventListener('pointerdown', function () {
-    musicState.seeking = true;
-  });
-  musicSeek.addEventListener('pointerup', function () {
-    musicState.seeking = false;
-  });
-  musicSeek.addEventListener('input', function () {
-    const sec = Number(musicSeek.value);
-    MusicEngine.seek(sec);
-    const track = MusicEngine.getTrackState();
-    musicTimeReadout.textContent = formatTime(sec) + ' / ' + formatTime(track.duration);
-  });
-
-  musicVolumeSlider.addEventListener('input', function () {
-    const pct = Number(musicVolumeSlider.value);
-    musicVolumeReadout.textContent = pct + '%';
-    MusicEngine.setPlaybackVolume(pct / 100);
-  });
-
-  styleMorph.addEventListener('click', function () {
-    setMusicStyle('morph');
-  });
-  styleEdm.addEventListener('click', function () {
-    setMusicStyle('edm');
-  });
-  styleBands.addEventListener('click', function () {
-    setMusicStyle('bands');
-  });
-  styleSweep.addEventListener('click', function () {
-    setMusicStyle('sweep');
-  });
-
-  musicSensSlider.addEventListener('input', function () {
-    const pct = Number(musicSensSlider.value);
-    state.musicSensitivity = pct / 100;
-    musicSensReadout.textContent = pct + '%';
-  });
-
-  plateRingSlider.addEventListener('input', function () {
-    state.plateRingMs = Number(plateRingSlider.value);
-    plateRingReadout.textContent = state.plateRingMs + ' ms';
-  });
-
-  beatHoldSlider.addEventListener('input', function () {
-    state.beatHold = Number(beatHoldSlider.value);
-    beatHoldReadout.textContent = state.beatHold + (state.beatHold === 1 ? ' beat' : ' beats');
-  });
-
-  kickScatterSlider.addEventListener('input', function () {
-    const pct = Number(kickScatterSlider.value);
-    state.kickScatter = pct / 100;
-    kickScatterReadout.textContent = pct + '%';
-  });
-
-  driveSlider.addEventListener('input', function () {
-    const pct = Number(driveSlider.value);
-    state.drive = pct / 100;
-    driveReadout.textContent = pct + '%';
-    if (state.driverMode !== 'music') {
-      sim.setDrive(state.drive);
-    }
-    syncAudioEngine();
-  });
-
-  densitySlider.addEventListener('input', function () {
-    state.density = Number(densitySlider.value);
-    if (state.sandPhysics === 'collisions') {
-      lastCollisionDensity = state.density;
-    } else {
-      lastDustDensity = state.density;
-    }
-    densityReadout.textContent = state.density.toLocaleString();
-    sim.setActiveCount(state.density);
-    hudGrains.textContent = state.density.toLocaleString();
-  });
 
   function setSandPhysics(nextPhysics) {
     const normalized =
@@ -1088,13 +937,8 @@
     const prevPhysics = state.sandPhysics;
     state.sandPhysics = normalized;
     sim.setSandPhysics(normalized);
-    physicsCollisions.classList.toggle('active', normalized === 'collisions');
-    physicsEven.classList.toggle('active', normalized === 'even');
-    physicsClassic.classList.toggle('active', normalized === 'classic');
-    sandPhysicsReadout.textContent =
-      normalized === 'classic' ? 'Classic' : normalized === 'even' ? 'Anti-Clump' : 'Collisions';
+    sandPhysicsReadout.textContent = PHYSICS_LABELS[normalized];
 
-    // Smoothly swap to each physics mode's preferred grain density
     if (prevPhysics !== normalized) {
       const targetDensity = normalized === 'collisions' ? lastCollisionDensity : lastDustDensity;
       if (state.density !== targetDensity) {
@@ -1105,57 +949,438 @@
         sim.setActiveCount(state.density);
       }
     }
+    updateSurfaceHUD();
   }
 
-  physicsCollisions.addEventListener('click', function () {
-    setSandPhysics('collisions');
+  function setRunning(nextRunning) {
+    state.running = Boolean(nextRunning);
+    btnPlayPause.textContent = state.running ? 'PAUSE' : 'PLAY';
+    btnPlayPause.classList.toggle('is-paused', !state.running);
+    syncAudioEngine();
+  }
+
+  let fsIdleTimer = null;
+
+  function scheduleFullscreenHide() {
+    if (fsIdleTimer !== null) clearTimeout(fsIdleTimer);
+    if (!state.fullscreen) return;
+    document.body.classList.add('fs-ui-visible');
+    document.body.classList.remove('cursor-idle');
+    fsIdleTimer = setTimeout(function () {
+      if (!state.fullscreen) return;
+      document.body.classList.remove('fs-ui-visible');
+      document.body.classList.add('cursor-idle');
+      fsIdleTimer = null;
+    }, 2000);
+  }
+
+  function applyFullscreenVisuals(active) {
+    state.fullscreen = active;
+    document.body.classList.toggle('fullscreen-mode', active);
+    btnCinema.classList.toggle('is-active', active);
+    if (active) {
+      document.body.classList.remove('fs-ui-visible');
+      document.body.classList.add('cursor-idle');
+    } else {
+      if (fsIdleTimer !== null) {
+        clearTimeout(fsIdleTimer);
+        fsIdleTimer = null;
+      }
+      document.body.classList.remove('fs-ui-visible', 'cursor-idle');
+    }
+    requestAnimationFrame(syncScreenAspect);
+  }
+
+  function toggleFullscreen(forceState) {
+    const next = typeof forceState === 'boolean' ? forceState : !state.fullscreen;
+    applyFullscreenVisuals(next);
+
+    if (next) {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(function () {});
+      }
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(function () {});
+    }
+  }
+
+  window.addEventListener('pointermove', function () {
+    if (!state.fullscreen) return;
+    scheduleFullscreenHide();
   });
 
-  physicsEven.addEventListener('click', function () {
-    setSandPhysics('even');
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && state.fullscreen) {
+      applyFullscreenVisuals(false);
+    } else {
+      requestAnimationFrame(syncScreenAspect);
+    }
   });
 
-  physicsClassic.addEventListener('click', function () {
-    setSandPhysics('classic');
+  function setAudioEnabled(nextFlag) {
+    const active = AudioEngine.setEnabled(nextFlag);
+    audioToggle.setAttribute('aria-checked', active ? 'true' : 'false');
+    audioToggle.textContent = active ? 'ON' : 'OFF';
+    volumeWrap.classList.toggle('is-disabled', !active);
+    syncAudioEngine();
+  }
+
+  function toggleAudio() {
+    setAudioEnabled(!AudioEngine.isEnabled());
+  }
+
+  function setFieldOverlay(nextFlag) {
+    state.showField = Boolean(nextFlag);
+    fieldToggle.setAttribute('aria-checked', state.showField ? 'true' : 'false');
+    fieldToggle.textContent = state.showField ? 'ON' : 'OFF';
+    sim.setShowField(state.showField);
+  }
+
+  function toggleFieldOverlay() {
+    setFieldOverlay(!state.showField);
+  }
+
+  function setHelpOpen(open) {
+    helpDrawer.hidden = !open;
+    btnHelpToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    helpChevron.textContent = open ? 'v' : '^';
+  }
+
+  btnHelpToggle.addEventListener('click', function () {
+    setHelpOpen(helpDrawer.hidden);
   });
+  btnHelpClose.addEventListener('click', function () {
+    setHelpOpen(false);
+  });
+
+  async function handleAudioFile(file) {
+    if (!file) return;
+    setPrimaryTab('driver');
+    if (state.driverMode !== 'music') {
+      setDriverMode('music');
+    }
+    showMusicStatus('LOADING ' + file.name.toUpperCase() + '...', false);
+    const res = await MusicEngine.loadFile(file);
+    if (!res.ok) {
+      showMusicStatus((res.error || 'COULD NOT PLAY AUDIO FILE.').toUpperCase(), true);
+    } else if (res.message) {
+      showMusicStatus(res.message.toUpperCase(), false);
+    } else {
+      showMusicStatus('', false);
+    }
+    syncPlayerCard();
+  }
+
+  MusicEngine.setOnStateChange(function () {
+    syncPlayerCard();
+    updateHUD(0);
+  });
+
+  // Wire Driver Sub-tabs
+  driverFreq.addEventListener('click', function () { setDriverMode('frequency'); });
+  driverMode.addEventListener('click', function () { setDriverMode('mode'); });
+  driverMusic.addEventListener('click', function () { setDriverMode('music'); });
+
+  // Frequency controls
+  function setFreq(val) {
+    state.freq = Math.max(Physics.FREQ_MIN, Math.min(Physics.FREQ_MAX, Math.round(val)));
+    freqSlider.value = String(state.freq);
+    state.activePresetId = null;
+    syncPresetHighlight();
+    rebuildField();
+  }
+  freqSlider.addEventListener('input', function () { setFreq(Number(freqSlider.value)); });
+  freqPrev.addEventListener('click', function () { setFreq(state.freq - 10); });
+  freqNext.addEventListener('click', function () { setFreq(state.freq + 10); });
+
+  btnSnapResonance.addEventListener('click', function () {
+    const nearest = Physics.findNearestMode(state.shape === 'circle' ? 'circle' : 'square', state.freq);
+    state.freq = nearest.freq;
+    state.m = nearest.m;
+    state.n = nearest.n;
+    if (state.shape !== 'circle') state.mix = nearest.mix;
+    freqSlider.value = String(state.freq);
+    syncModeSliders();
+    rebuildField();
+  });
+
+  // Direct Mode controls
+  function setModeM(val) {
+    const min = Number(modeMSlider.min);
+    const max = Number(modeMSlider.max);
+    state.m = Math.max(min, Math.min(max, Math.round(val)));
+    modeMSlider.value = String(state.m);
+    modeMReadout.textContent = String(state.m);
+    state.activePresetId = null;
+    syncPresetHighlight();
+    rebuildField();
+  }
+  function setModeN(val) {
+    const min = Number(modeNSlider.min);
+    const max = Number(modeNSlider.max);
+    state.n = Math.max(min, Math.min(max, Math.round(val)));
+    modeNSlider.value = String(state.n);
+    modeNReadout.textContent = String(state.n);
+    state.activePresetId = null;
+    syncPresetHighlight();
+    rebuildField();
+  }
+  modeMSlider.addEventListener('input', function () { setModeM(Number(modeMSlider.value)); });
+  modeMPrev.addEventListener('click', function () { setModeM(state.m - 1); });
+  modeMNext.addEventListener('click', function () { setModeM(state.m + 1); });
+  modeNSlider.addEventListener('input', function () { setModeN(Number(modeNSlider.value)); });
+  modeNPrev.addEventListener('click', function () { setModeN(state.n - 1); });
+  modeNNext.addEventListener('click', function () { setModeN(state.n + 1); });
+
+  function setMix(val) {
+    state.mix = Math.max(-1, Math.min(1, Number(val)));
+    mixSlider.value = String(state.mix);
+    mixReadout.textContent = (state.mix >= 0 ? '+' : '') + state.mix.toFixed(2);
+    state.activePresetId = null;
+    syncPresetHighlight();
+    rebuildField();
+  }
+  mixSlider.addEventListener('input', function () { setMix(Number(mixSlider.value)); });
+  symPrev.addEventListener('click', function () { setMix(-1); });
+  symNext.addEventListener('click', function () { setMix(1); });
+
+  function setRotation(val) {
+    state.rotation = Math.max(0, Math.min(180, Math.round(val)));
+    rotationSlider.value = String(state.rotation);
+    rotationReadout.textContent = state.rotation + '°';
+    musicState.rawModeShape = null;
+    rebuildField();
+  }
+  rotationSlider.addEventListener('input', function () { setRotation(Number(rotationSlider.value)); });
+  rotPrev.addEventListener('click', function () { setRotation(state.rotation - 15); });
+  rotNext.addEventListener('click', function () { setRotation(state.rotation + 15); });
+
+  // Music UI wiring
+  srcFile.addEventListener('click', function () {
+    audioFileInput.value = '';
+    audioFileInput.click();
+  });
+  audioFileInput.addEventListener('change', function () {
+    const file = audioFileInput.files && audioFileInput.files[0];
+    if (file) handleAudioFile(file);
+  });
+  srcDemo.addEventListener('click', async function () {
+    showMusicStatus('', false);
+    const res = await MusicEngine.startDemo();
+    if (!res.ok) showMusicStatus((res.error || 'COULD NOT START DEMO BEAT.').toUpperCase(), true);
+    syncPlayerCard();
+  });
+  srcMic.addEventListener('click', async function () {
+    showMusicStatus('REQUESTING MICROPHONE ACCESS...', false);
+    const res = await MusicEngine.startMic();
+    if (!res.ok) showMusicStatus((res.error || 'MICROPHONE ACCESS FAILED.').toUpperCase(), true);
+    else showMusicStatus('MIC ACTIVE (MONITORING MUTED TO AVOID FEEDBACK).', false);
+    syncPlayerCard();
+  });
+  srcTab.addEventListener('click', async function () {
+    showMusicStatus('PICK A TAB OR SCREEN AND CHECK "SHARE AUDIO".', false);
+    const res = await MusicEngine.startTabAudio();
+    if (!res.ok) showMusicStatus((res.error || 'TAB AUDIO CAPTURE FAILED.').toUpperCase(), true);
+    else showMusicStatus('', false);
+    syncPlayerCard();
+  });
+  btnMusicStop.addEventListener('click', function () {
+    MusicEngine.stop();
+    showMusicStatus('', false);
+    syncPlayerCard();
+  });
+  btnMusicPlayPause.addEventListener('click', function () {
+    MusicEngine.togglePlay();
+    syncPlayerCard();
+  });
+  btnMusicLoop.addEventListener('click', function () {
+    const track = MusicEngine.getTrackState();
+    MusicEngine.setLoop(!track.loop);
+    syncPlayerCard();
+  });
+  musicSeek.addEventListener('pointerdown', function () { musicState.seeking = true; });
+  musicSeek.addEventListener('pointerup', function () { musicState.seeking = false; });
+  musicSeek.addEventListener('input', function () {
+    const sec = Number(musicSeek.value);
+    MusicEngine.seek(sec);
+    const track = MusicEngine.getTrackState();
+    musicTimeReadout.textContent = formatTime(sec) + ' / ' + formatTime(track.duration);
+  });
+  musicVolumeSlider.addEventListener('input', function () {
+    const pct = Number(musicVolumeSlider.value);
+    musicVolumeReadout.textContent = pct + '%';
+    MusicEngine.setPlaybackVolume(pct / 100);
+  });
+
+  musicStylePrev.addEventListener('click', function () { setMusicStyle(cycleList(STYLE_ORDER, state.musicStyle, -1)); });
+  musicStyleNext.addEventListener('click', function () { setMusicStyle(cycleList(STYLE_ORDER, state.musicStyle, 1)); });
+
+  function setSensitivityPct(pct) {
+    const clamped = Math.max(40, Math.min(300, Math.round(pct)));
+    state.musicSensitivity = clamped / 100;
+    musicSensSlider.value = String(clamped);
+    musicSensReadout.textContent = clamped + '%';
+  }
+  musicSensSlider.addEventListener('input', function () { setSensitivityPct(Number(musicSensSlider.value)); });
+  musicSensPrev.addEventListener('click', function () { setSensitivityPct(Math.round(state.musicSensitivity * 100) - 10); });
+  musicSensNext.addEventListener('click', function () { setSensitivityPct(Math.round(state.musicSensitivity * 100) + 10); });
+
+  function setPlateRing(ms) {
+    const clamped = Math.max(50, Math.min(700, Math.round(ms)));
+    state.plateRingMs = clamped;
+    plateRingSlider.value = String(clamped);
+    plateRingReadout.textContent = clamped + ' MS';
+  }
+  plateRingSlider.addEventListener('input', function () { setPlateRing(Number(plateRingSlider.value)); });
+  plateRingPrev.addEventListener('click', function () { setPlateRing(state.plateRingMs - 20); });
+  plateRingNext.addEventListener('click', function () { setPlateRing(state.plateRingMs + 20); });
+
+  function setBeatHold(val) {
+    const clamped = Math.max(1, Math.min(8, Math.round(val)));
+    state.beatHold = clamped;
+    beatHoldSlider.value = String(clamped);
+    beatHoldReadout.textContent = clamped + (clamped === 1 ? ' BEAT' : ' BEATS');
+  }
+  beatHoldSlider.addEventListener('input', function () { setBeatHold(Number(beatHoldSlider.value)); });
+  beatHoldPrev.addEventListener('click', function () { setBeatHold(state.beatHold - 1); });
+  beatHoldNext.addEventListener('click', function () { setBeatHold(state.beatHold + 1); });
+
+  function setKickScatterPct(pct) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    state.kickScatter = clamped / 100;
+    kickScatterSlider.value = String(clamped);
+    kickScatterReadout.textContent = clamped + '%';
+  }
+  kickScatterSlider.addEventListener('input', function () { setKickScatterPct(Number(kickScatterSlider.value)); });
+  kickScatterPrev.addEventListener('click', function () { setKickScatterPct(Math.round(state.kickScatter * 100) - 5); });
+  kickScatterNext.addEventListener('click', function () { setKickScatterPct(Math.round(state.kickScatter * 100) + 5); });
+
+  // Physics tab wiring
+  shapePrev.addEventListener('click', function () { setShape(cycleList(SHAPE_ORDER, state.shape, -1)); });
+  shapeNext.addEventListener('click', function () { setShape(cycleList(SHAPE_ORDER, state.shape, 1)); });
+  sandPhysicsPrev.addEventListener('click', function () { setSandPhysics(cycleList(PHYSICS_ORDER, state.sandPhysics, -1)); });
+  sandPhysicsNext.addEventListener('click', function () { setSandPhysics(cycleList(PHYSICS_ORDER, state.sandPhysics, 1)); });
+
+  function setDrivePct(pct) {
+    const clamped = Math.max(0, Math.min(350, Math.round(pct)));
+    state.drive = clamped / 100;
+    driveSlider.value = String(clamped);
+    driveReadout.textContent = clamped + '%';
+    if (state.driverMode !== 'music') {
+      sim.setDrive(state.drive);
+    }
+    syncAudioEngine();
+  }
+  driveSlider.addEventListener('input', function () { setDrivePct(Number(driveSlider.value)); });
+  drivePrev.addEventListener('click', function () { setDrivePct(Math.round(state.drive * 100) - 10); });
+  driveNext.addEventListener('click', function () { setDrivePct(Math.round(state.drive * 100) + 10); });
+
+  function setDensity(val) {
+    const clamped = Math.max(6000, Math.min(75000, Math.round(val / 1000) * 1000));
+    state.density = clamped;
+    if (state.sandPhysics === 'collisions') lastCollisionDensity = clamped;
+    else lastDustDensity = clamped;
+    densitySlider.value = String(clamped);
+    densityReadout.textContent = clamped.toLocaleString();
+    hudGrains.textContent = clamped.toLocaleString();
+    sim.setActiveCount(clamped);
+  }
+  densitySlider.addEventListener('input', function () { setDensity(Number(densitySlider.value)); });
+  densityPrev.addEventListener('click', function () { setDensity(state.density - 2000); });
+  densityNext.addEventListener('click', function () { setDensity(state.density + 2000); });
 
   audioToggle.addEventListener('click', toggleAudio);
-  volumeSlider.addEventListener('input', function () {
-    const pct = Number(volumeSlider.value);
-    volumeReadout.textContent = pct + '%';
-    AudioEngine.setVolume(pct / 100);
+  audioTogglePrev.addEventListener('click', toggleAudio);
+  audioToggleNext.addEventListener('click', toggleAudio);
+
+  function setToneVolPct(pct) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    volumeSlider.value = String(clamped);
+    volumeReadout.textContent = clamped + '%';
+    AudioEngine.setVolume(clamped / 100);
     syncAudioEngine();
+  }
+  volumeSlider.addEventListener('input', function () { setToneVolPct(Number(volumeSlider.value)); });
+  volumePrev.addEventListener('click', function () { setToneVolPct(Number(volumeSlider.value) - 5); });
+  volumeNext.addEventListener('click', function () { setToneVolPct(Number(volumeSlider.value) + 5); });
+
+  // Surface tab wiring
+  viewModePrev.addEventListener('click', function () { setViewMode(cycleList(VIEW_ORDER, state.viewMode, -1)); });
+  viewModeNext.addEventListener('click', function () { setViewMode(cycleList(VIEW_ORDER, state.viewMode, 1)); });
+  fieldToggle.addEventListener('click', toggleFieldOverlay);
+  fieldTogglePrev.addEventListener('click', toggleFieldOverlay);
+  fieldToggleNext.addEventListener('click', toggleFieldOverlay);
+
+  function setPlateThemeUI(key, customHex) {
+    state.plateTheme = key;
+    if (key === 'custom' && customHex) {
+      sim.setCustomPlateColor(customHex);
+      plateThemeName.textContent = customHex.toUpperCase();
+    } else {
+      sim.setPlateTheme(key);
+      const t = Simulation.PLATE_THEMES[key];
+      plateThemeName.textContent = t ? t.name.toUpperCase() : key.toUpperCase();
+      if (t && t.hex) customPlateColor.value = t.hex;
+    }
+    plateSwatchButtons.forEach(function (b) {
+      b.classList.toggle('active', b.dataset.plateTheme === key);
+    });
+    updateSurfaceHUD();
+  }
+
+  plateSwatchButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setPlateThemeUI(btn.dataset.plateTheme);
+    });
   });
 
-  viewSand.addEventListener('click', function () {
-    setViewMode('sand');
-  });
-  viewThermal.addEventListener('click', function () {
-    setViewMode('thermal');
-  });
-  viewHybrid.addEventListener('click', function () {
-    setViewMode('hybrid');
+  customPlateColor.addEventListener('input', function () {
+    setPlateThemeUI('custom', customPlateColor.value);
   });
 
   swatchButtons.forEach(function (btn) {
     btn.addEventListener('click', function () {
       const key = btn.dataset.theme;
+      const prevTheme = state.theme;
       state.theme = key;
       sim.setTheme(key);
-      themeName.textContent = Simulation.THEMES[key] ? Simulation.THEMES[key].name : key;
+      const t = Simulation.THEMES[key];
+      themeName.textContent = t ? t.name.toUpperCase() : key.toUpperCase();
+      if (t) {
+        customSandColor.value = toHexColor(t.r, t.g, t.b);
+      }
       swatchButtons.forEach(function (b) {
         b.classList.toggle('active', b.dataset.theme === key);
       });
+
+      if (key === 'kinetic' && prevTheme !== 'kinetic') {
+        state.prevPlateTheme = state.plateTheme;
+        setPlateThemeUI('black');
+      } else if (prevTheme === 'kinetic' && key !== 'kinetic' && state.plateTheme === 'black') {
+        setPlateThemeUI(state.prevPlateTheme || 'obsidian');
+      }
+      updateSurfaceHUD();
     });
   });
 
-  fieldToggle.addEventListener('click', toggleFieldOverlay);
-
-  toolSprinkle.addEventListener('click', function () {
-    setTool('sprinkle');
+  customSandColor.addEventListener('input', function () {
+    const hex = customSandColor.value;
+    const prevTheme = state.theme;
+    state.theme = 'custom';
+    sim.setCustomSandColor(hex);
+    themeName.textContent = hex.toUpperCase();
+    swatchButtons.forEach(function (b) {
+      b.classList.remove('active');
+    });
+    if (prevTheme === 'kinetic' && state.plateTheme === 'black') {
+      setPlateThemeUI(state.prevPlateTheme || 'obsidian');
+    }
+    updateSurfaceHUD();
   });
-  toolStir.addEventListener('click', function () {
-    setTool('stir');
+
+  // Stage actions wiring
+  btnToolToggle.addEventListener('click', function () {
+    setTool(state.tool === 'sprinkle' ? 'stir' : 'sprinkle');
   });
   btnScatter.addEventListener('click', function () {
     sim.scatter();
@@ -1164,7 +1389,10 @@
     setRunning(!state.running);
   });
   btnCinema.addEventListener('click', function () {
-    toggleCinema();
+    toggleFullscreen();
+  });
+  btnFsExit.addEventListener('click', function () {
+    toggleFullscreen(false);
   });
   btnSavePng.addEventListener('click', function () {
     sim.exportPNG();
@@ -1200,19 +1428,19 @@
       btnRecord.classList.remove('is-recording');
       btnRecord.classList.add('is-saved');
       btnRecord.title = 'Record visualization video with audio';
-      recLabel.textContent = 'Saved';
+      recLabel.textContent = 'SAVED';
       if (recSavedTimer !== null) clearTimeout(recSavedTimer);
       recSavedTimer = setTimeout(function () {
         btnRecord.classList.remove('is-saved');
-        recLabel.textContent = 'Record';
+        recLabel.textContent = 'REC';
         recSavedTimer = null;
       }, 2200);
     },
     onError: function (err) {
       btnRecord.classList.remove('is-recording', 'is-saved');
-      recLabel.textContent = 'Record';
+      recLabel.textContent = 'REC';
       if (state.driverMode === 'music') {
-        showMusicStatus((err && err.message) || 'Recording failed.', true);
+        showMusicStatus(((err && err.message) || 'RECORDING FAILED.').toUpperCase(), true);
       }
     }
   });
@@ -1223,11 +1451,8 @@
   }
 
   btnRecord.addEventListener('click', function () {
-    if (recorder.isRecording()) {
-      recorder.stop();
-    } else {
-      recorder.start();
-    }
+    if (recorder.isRecording()) recorder.stop();
+    else recorder.start();
   });
 
   window.Chladni._recorder = recorder;
@@ -1244,12 +1469,10 @@
     dropOverlay.classList.add('is-visible');
     dropOverlay.setAttribute('aria-hidden', 'false');
   });
-
   window.addEventListener('dragover', function (ev) {
     if (!hasFiles(ev)) return;
     ev.preventDefault();
   });
-
   window.addEventListener('dragleave', function (ev) {
     if (!hasFiles(ev)) return;
     musicState.dragDepth = Math.max(0, musicState.dragDepth - 1);
@@ -1258,7 +1481,6 @@
       dropOverlay.setAttribute('aria-hidden', 'true');
     }
   });
-
   window.addEventListener('drop', function (ev) {
     if (!hasFiles(ev)) return;
     ev.preventDefault();
@@ -1266,9 +1488,7 @@
     dropOverlay.classList.remove('is-visible');
     dropOverlay.setAttribute('aria-hidden', 'true');
     const file = ev.dataTransfer.files && ev.dataTransfer.files[0];
-    if (file) {
-      handleAudioFile(file);
-    }
+    if (file) handleAudioFile(file);
   });
 
   // Spectrum Canvas Scrubbing
@@ -1277,21 +1497,11 @@
     const rect = spectrumCanvas.getBoundingClientRect();
     const t = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
     let nextFreq = Physics.FREQ_MIN + t * (Physics.FREQ_MAX - Physics.FREQ_MIN);
-
-    const nearest = Physics.findNearestMode(state.shape, nextFreq);
-    if (Math.abs(nextFreq - nearest.freq) < 20) {
-      nextFreq = nearest.freq;
-    } else {
-      nextFreq = Math.round(nextFreq);
-    }
-
-    state.freq = nextFreq;
-    state.activePresetId = null;
-    freqSlider.value = String(state.freq);
-    syncPresetHighlight();
-    rebuildField();
+    const nearest = Physics.findNearestMode(state.shape === 'circle' ? 'circle' : 'square', nextFreq);
+    if (Math.abs(nextFreq - nearest.freq) < 20) nextFreq = nearest.freq;
+    else nextFreq = Math.round(nextFreq);
+    setFreq(nextFreq);
   }
-
   spectrumCanvas.addEventListener('pointerdown', function (ev) {
     spectrumDragging = true;
     spectrumCanvas.setPointerCapture(ev.pointerId);
@@ -1301,29 +1511,20 @@
     if (!spectrumDragging) return;
     tuneFromSpectrumEvent(ev);
   });
-  spectrumCanvas.addEventListener('pointerup', function () {
-    spectrumDragging = false;
-  });
-  spectrumCanvas.addEventListener('pointercancel', function () {
-    spectrumDragging = false;
-  });
+  spectrumCanvas.addEventListener('pointerup', function () { spectrumDragging = false; });
+  spectrumCanvas.addEventListener('pointercancel', function () { spectrumDragging = false; });
 
-  // Plate Canvas Pointer Interactions (Sprinkle / Stir)
-  const pointer = {
-    active: false,
-    x: 0,
-    y: 0,
-    prevX: 0,
-    prevY: 0
-  };
+  // Plate Canvas Pointer Interactions
+  const pointer = { active: false, x: 0, y: 0, prevX: 0, prevY: 0 };
 
   function pointerToPlateCoords(ev) {
     const rect = plateCanvas.getBoundingClientRect();
+    const dom = sim.getDomain();
     const u = (ev.clientX - rect.left) / rect.width;
     const v = (ev.clientY - rect.top) / rect.height;
     return {
-      x: u * (Simulation.DOMAIN_HALF * 2) - Simulation.DOMAIN_HALF,
-      y: v * (Simulation.DOMAIN_HALF * 2) - Simulation.DOMAIN_HALF
+      x: u * (dom.halfX * 2) - dom.halfX,
+      y: v * (dom.halfY * 2) - dom.halfY
     };
   }
 
@@ -1335,14 +1536,9 @@
     pointer.prevX = pos.x;
     pointer.prevY = pos.y;
     plateCanvas.setPointerCapture(ev.pointerId);
-
-    if (state.tool === 'sprinkle') {
-      sim.sprinkleAt(pos.x, pos.y);
-    } else {
-      sim.stirAt(pos.x, pos.y, 0, 0);
-    }
+    if (state.tool === 'sprinkle') sim.sprinkleAt(pos.x, pos.y);
+    else sim.stirAt(pos.x, pos.y, 0, 0);
   });
-
   plateCanvas.addEventListener('pointermove', function (ev) {
     if (!pointer.active) return;
     const pos = pointerToPlateCoords(ev);
@@ -1352,17 +1548,10 @@
     pointer.prevY = pointer.y;
     pointer.x = pos.x;
     pointer.y = pos.y;
-
-    if (state.tool === 'sprinkle') {
-      sim.sprinkleAt(pos.x, pos.y);
-    } else {
-      sim.stirAt(pos.x, pos.y, dvx, dvy);
-    }
+    if (state.tool === 'sprinkle') sim.sprinkleAt(pos.x, pos.y);
+    else sim.stirAt(pos.x, pos.y, dvx, dvy);
   });
-
-  function endPlatePointer() {
-    pointer.active = false;
-  }
+  function endPlatePointer() { pointer.active = false; }
   plateCanvas.addEventListener('pointerup', endPlatePointer);
   plateCanvas.addEventListener('pointercancel', endPlatePointer);
 
@@ -1383,18 +1572,21 @@
     } else if (ev.key === 'h' || ev.key === 'H') {
       toggleFieldOverlay();
     } else if (ev.key === 'f' || ev.key === 'F') {
-      toggleCinema();
+      toggleFullscreen();
+    } else if (ev.key === 'Escape' && state.fullscreen) {
+      toggleFullscreen(false);
     } else if (ev.key === 'v' || ev.key === 'V') {
       cycleViewMode();
     }
   });
 
   function triggerMusicMorphTo(nextMode, durationSec) {
+    const shapeKey = state.shape === 'circle' ? 'circle' : 'square';
     if (musicState.morphT < 1) {
       Physics.blendFields(
         [musicState.gridA, musicState.gridB],
         [1 - musicState.morphT, musicState.morphT],
-        state.shape,
+        shapeKey,
         field
       );
       musicState.gridA.set(field.signedGrid);
@@ -1403,19 +1595,77 @@
     }
     musicState.modeA = musicState.modeB;
     musicState.modeB = nextMode;
-    Physics.computeSingleModeGrid(state.shape, nextMode, state.rotation, musicState.gridB);
+    Physics.computeSingleModeGrid(shapeKey, nextMode, state.rotation, musicState.gridB);
     musicState.morphT = 0;
     musicState.morphDuration = durationSec || 0.42;
     state.dominantMode = nextMode;
     state.effectiveFreq = nextMode.freq;
   }
 
-  // Reactive Music Frame Update
   function updateMusicDriver(dt, now) {
+    const shapeKey = state.shape === 'circle' ? 'circle' : 'square';
+
+    // Pure RAW AUDIO path: direct PCM RMS + un-AGC'd FFT eigenmode superposition
+    if (state.musicStyle === 'raw') {
+      const modes = Physics.getModes(shapeKey);
+      const grids = ensureRawModeGrids(shapeKey);
+      const raw = MusicEngine.analyzeRaw(modes, state.musicSensitivity);
+      renderMusicMeter(raw);
+
+      sim.setConvergeBias(1.0);
+      sim.setVisualPulse(0);
+      sim.setResonanceLock(1.0);
+
+      const rawDrive =
+        raw.playing && raw.rawRms > 0.002
+          ? state.drive * Math.min(3.5, raw.rawRms * 4.5 * state.musicSensitivity)
+          : 0;
+      sim.setDrive(rawDrive);
+
+      if (raw.playing) {
+        // Select top 6 physically excited eigenmodes above noise floor
+        const activeIndices = [];
+        for (let k = 0; k < modes.length; k++) {
+          const w = raw.modeWeights[k];
+          if (w > 0.025) activeIndices.push(k);
+        }
+        activeIndices.sort(function (a, b) {
+          return raw.modeWeights[b] - raw.modeWeights[a];
+        });
+        const topCount = Math.min(6, activeIndices.length);
+        if (topCount > 0) {
+          const topGrids = new Array(topCount);
+          const topWeights = new Array(topCount);
+          for (let i = 0; i < topCount; i++) {
+            const idx = activeIndices[i];
+            topGrids[i] = grids[idx];
+            topWeights[i] = raw.modeWeights[idx];
+          }
+          Physics.blendFields(topGrids, topWeights, shapeKey, field);
+          sim.markFieldUpdated();
+          state.dominantMode = modes[raw.dominantIdx];
+          state.effectiveFreq = modes[raw.dominantIdx].freq;
+        }
+      }
+
+      if (now - musicState.lastHudTime > 80) {
+        musicState.lastHudTime = now;
+        updateHUD(raw.playing && raw.rawRms > 0.02 ? 0.6 : 0);
+        if (MusicEngine.getSourceType() === 'file') {
+          const track = MusicEngine.getTrackState();
+          if (!musicState.seeking && track.duration > 0) {
+            musicSeek.max = String(track.duration);
+            musicSeek.value = String(track.currentTime);
+          }
+          musicTimeReadout.textContent = formatTime(track.currentTime) + ' / ' + formatTime(track.duration);
+        }
+      }
+      return;
+    }
+
     const features = MusicEngine.analyze(dt, state.musicSensitivity, state.plateRingMs / 1000);
     renderMusicMeter(features);
 
-    // Plate ring-down bridges short percussive hits so sand finishes snapping between kicks
     const effectiveEnergy = Math.max(features.level, features.ringLevel);
     if ((!features.active || !features.playing) && features.ringLevel < 0.015) {
       sim.setDrive(0);
@@ -1458,12 +1708,7 @@
           musicState.morphT = Math.min(1, musicState.morphT + dt / musicState.morphDuration);
           const t = musicState.morphT;
           const ease = t * t * (3 - 2 * t);
-          Physics.blendFields(
-            [musicState.gridA, musicState.gridB],
-            [1 - ease, ease],
-            state.shape,
-            field
-          );
+          Physics.blendFields([musicState.gridA, musicState.gridB], [1 - ease, ease], shapeKey, field);
           sim.markFieldUpdated();
           if (musicState.morphT >= 1) {
             musicState.gridA.set(musicState.gridB);
@@ -1471,7 +1716,6 @@
           }
         }
       } else if (state.musicStyle === 'edm') {
-        // Kick-pop -> decay-snap convergence
         if (features.isBeat) {
           musicState.beatCount++;
           if (musicState.snareFlipGate > 0) musicState.snareFlipGate--;
@@ -1483,7 +1727,6 @@
           sim.setConvergeBias(1.0);
         }
 
-        // Phrase hold or automatic Drop explosion
         const phraseBeats = state.beatHold * 2;
         if (features.isDrop || musicState.beatCount >= phraseBeats) {
           musicState.beatCount = 0;
@@ -1492,28 +1735,17 @@
           triggerMusicMorphTo(nextMode, 0.3);
           sim.pulseImpulse(state.kickScatter * (1.0 + 1.1 * features.bass));
         } else if (features.isSnare && musicState.snareFlipGate <= 0 && musicState.modeB) {
-          // Snare symmetry flip (throttled to at most once every 2 beats)
           musicState.snareFlipGate = 2;
           const cur = musicState.modeB;
           let flipped;
-          if (state.shape === 'circle') {
+          if (shapeKey === 'circle') {
             const delta = Math.random() < 0.5 ? 1 : -1;
             const nextM = Math.max(1, Math.min(7, cur.m + delta));
             const mVal = nextM === cur.m ? (cur.m === 1 ? 2 : 6) : nextM;
-            flipped = {
-              freq: Physics.nominalFrequency('circle', mVal, cur.n, 0),
-              m: mVal,
-              n: cur.n,
-              mix: 0
-            };
+            flipped = { freq: Physics.nominalFrequency('circle', mVal, cur.n, 0), m: mVal, n: cur.n, mix: 0 };
           } else {
             const nextMix = cur.m === cur.n ? 1 : (cur.mix >= 0 ? -1 : 1);
-            flipped = {
-              freq: Physics.nominalFrequency('square', cur.m, cur.n, nextMix),
-              m: cur.m,
-              n: cur.n,
-              mix: nextMix
-            };
+            flipped = { freq: Physics.nominalFrequency('square', cur.m, cur.n, nextMix), m: cur.m, n: cur.n, mix: nextMix };
           }
           triggerMusicMorphTo(flipped, 0.22);
         }
@@ -1522,12 +1754,7 @@
           musicState.morphT = Math.min(1, musicState.morphT + dt / musicState.morphDuration);
           const t = musicState.morphT;
           const ease = t * t * (3 - 2 * t);
-          Physics.blendFields(
-            [musicState.gridA, musicState.gridB],
-            [1 - ease, ease],
-            state.shape,
-            field
-          );
+          Physics.blendFields([musicState.gridA, musicState.gridB], [1 - ease, ease], shapeKey, field);
           sim.markFieldUpdated();
           if (musicState.morphT >= 1) {
             musicState.gridA.set(musicState.gridB);
@@ -1546,7 +1773,7 @@
             musicState.bandModes[slot] = next;
             const targetGrid =
               slot === 0 ? musicState.gridBass : slot === 1 ? musicState.gridMid : musicState.gridHigh;
-            Physics.computeSingleModeGrid(state.shape, next, state.rotation, targetGrid);
+            Physics.computeSingleModeGrid(shapeKey, next, state.rotation, targetGrid);
           }
         }
 
@@ -1556,7 +1783,7 @@
         Physics.blendFields(
           [musicState.gridBass, musicState.gridMid, musicState.gridHigh],
           [wB, wM, wH],
-          state.shape,
+          shapeKey,
           field
         );
         sim.markFieldUpdated();
@@ -1573,12 +1800,7 @@
         if (Math.abs(musicState.sweepFreq - musicState.lastSweepFreq) > 3) {
           musicState.lastSweepFreq = musicState.sweepFreq;
           const info = Physics.computeField(
-            {
-              shape: state.shape,
-              driverMode: 'frequency',
-              freq: musicState.sweepFreq,
-              rotation: state.rotation
-            },
+            { shape: shapeKey, driverMode: 'frequency', freq: musicState.sweepFreq, rotation: state.rotation },
             field
           );
           state.dominantMode = info.dominantMode;
@@ -1591,7 +1813,6 @@
       }
     }
 
-    // Throttle DOM HUD & seek bar updates (~12 Hz)
     if (now - musicState.lastHudTime > 80) {
       musicState.lastHudTime = now;
       updateHUD(features.beatPulse);
@@ -1615,6 +1836,7 @@
   sim.setShowField(state.showField);
   sim.setSandPhysics(state.sandPhysics);
   setViewMode(state.viewMode);
+  updateSurfaceHUD();
   rebuildField();
 
   // Main animation loop

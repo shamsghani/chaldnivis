@@ -1,51 +1,59 @@
 (function () {
   'use strict';
 
-  const CANVAS_SIZE = 800;
-  const DOMAIN_HALF = 1.08;
+  const BASE_CANVAS_SIZE = 800;
+  const DEFAULT_DOMAIN_HALF = 1.08;
   const MAX_PARTICLES = 75000;
-  const PLATE_BOUND = 0.985;
   const PILE_GRID = 200;
   const GRAIN_DIAMETER = 0.0054;
   const GRAIN_DIAMETER_SQ = GRAIN_DIAMETER * GRAIN_DIAMETER;
-  const COLLISION_GRID = Math.ceil(2 / GRAIN_DIAMETER);
   const MAX_CELL_CHECKS = 8;
+
+  const PLATE_THEMES = {
+    obsidian: { name: 'Obsidian', hex: '#191e27', r: 25, g: 30, b: 39 },
+    black: { name: 'Pitch Black', hex: '#040507', r: 4, g: 5, b: 7, flatBlack: true },
+    midnight: { name: 'Midnight', hex: '#0e192d', r: 14, g: 25, b: 45 },
+    bronze: { name: 'Bronze', hex: '#261b13', r: 38, g: 27, b: 19 },
+    crimson: { name: 'Oxblood', hex: '#251016', r: 37, g: 16, b: 22 },
+    forest: { name: 'Forest', hex: '#0e221c', r: 14, g: 34, b: 28 },
+    custom: { name: 'Custom', hex: '#1d2430', r: 29, g: 36, b: 48 }
+  };
 
   const THEMES = {
     quartz: { name: 'Quartz', r: 242, g: 229, b: 204, hiR: 255, hiG: 250, hiB: 238 },
     brass: { name: 'Brass', r: 230, g: 179, b: 92, hiR: 255, hiG: 228, hiB: 162 },
     salt: { name: 'Salt', r: 238, g: 243, b: 248, hiR: 255, hiG: 255, hiB: 255 },
     phosphor: { name: 'Phosphor', r: 124, g: 247, b: 228, hiR: 215, hiG: 255, hiB: 248 },
-    kinetic: { name: 'Kinetic', r: 4, g: 5, b: 7, hiR: 255, hiG: 255, hiB: 255, isKinetic: true }
+    ember: { name: 'Ember', r: 255, g: 107, b: 53, hiR: 255, hiG: 214, hiB: 102 },
+    rose: { name: 'Rose', r: 244, g: 143, b: 177, hiR: 255, hiG: 228, hiB: 238 },
+    amethyst: { name: 'Amethyst', r: 184, g: 140, b: 255, hiR: 238, hiG: 224, hiB: 255 },
+    cobalt: { name: 'Cobalt', r: 84, g: 160, b: 255, hiR: 207, hiG: 230, hiB: 255 },
+    emerald: { name: 'Emerald', r: 76, g: 217, b: 123, hiR: 200, hiG: 255, hiB: 216 },
+    onyx: { name: 'Onyx', r: 18, g: 21, b: 28, hiR: 48, hiG: 54, hiB: 68 },
+    kinetic: { name: 'Kinetic', r: 4, g: 5, b: 7, hiR: 255, hiG: 255, hiB: 255, isKinetic: true },
+    custom: { name: 'Custom', r: 255, g: 196, b: 112, hiR: 255, hiG: 238, hiB: 204 }
   };
 
-  // Precompute 256-entry kinetic glow RGB LUT (black at rest -> midnight blue -> electric cyan -> white)
-  const KINETIC_STOPS = [
-    [0.00, 4, 5, 7],
-    [0.16, 22, 40, 112],
-    [0.42, 30, 168, 255],
-    [0.72, 112, 246, 255],
-    [1.00, 255, 255, 255]
-  ];
-  const KINETIC_R = new Uint8Array(256);
-  const KINETIC_G = new Uint8Array(256);
-  const KINETIC_B = new Uint8Array(256);
-  for (let i = 0; i < 256; i++) {
-    const t = i / 255;
-    let s0 = KINETIC_STOPS[0];
-    let s1 = KINETIC_STOPS[KINETIC_STOPS.length - 1];
-    for (let j = 0; j < KINETIC_STOPS.length - 1; j++) {
-      if (t >= KINETIC_STOPS[j][0] && t <= KINETIC_STOPS[j + 1][0]) {
-        s0 = KINETIC_STOPS[j];
-        s1 = KINETIC_STOPS[j + 1];
-        break;
-      }
+  function parseHexColor(hex) {
+    if (typeof hex !== 'string') return null;
+    const clean = hex.trim().replace('#', '');
+    if (clean.length === 3) {
+      const r = parseInt(clean[0] + clean[0], 16);
+      const g = parseInt(clean[1] + clean[1], 16);
+      const b = parseInt(clean[2] + clean[2], 16);
+      if (isNaN(r) || isNaN(g) || isNaN(b)) return null;
+      return { r: r, g: g, b: b };
     }
-    const span = s1[0] - s0[0] || 1;
-    const f = Math.max(0, Math.min(1, (t - s0[0]) / span));
-    KINETIC_R[i] = Math.round(s0[1] + (s1[1] - s0[1]) * f);
-    KINETIC_G[i] = Math.round(s0[2] + (s1[2] - s0[2]) * f);
-    KINETIC_B[i] = Math.round(s0[3] + (s1[3] - s0[3]) * f);
+    if (clean.length !== 6) return null;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return null;
+    return { r: r, g: g, b: b };
+  }
+
+  function clampByte(v) {
+    return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
   }
 
   // Precompute 256-entry perceptual blackbody forged-steel color ramp
@@ -79,12 +87,33 @@
     BLACKBODY_B[i] = Math.round(s0[3] + (s1[3] - s0[3]) * f);
   }
 
-  function worldToPixel(v) {
-    return ((v + DOMAIN_HALF) / (DOMAIN_HALF * 2)) * CANVAS_SIZE;
-  }
-
-  function pixelToWorld(px) {
-    return (px / CANVAS_SIZE) * (DOMAIN_HALF * 2) - DOMAIN_HALF;
+  // Precompute 256-entry kinetic glow RGB LUT (black at rest -> midnight blue -> electric cyan -> white)
+  const KINETIC_STOPS = [
+    [0.00, 4, 5, 7],
+    [0.16, 22, 40, 112],
+    [0.42, 30, 168, 255],
+    [0.72, 112, 246, 255],
+    [1.00, 255, 255, 255]
+  ];
+  const KINETIC_R = new Uint8Array(256);
+  const KINETIC_G = new Uint8Array(256);
+  const KINETIC_B = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255;
+    let s0 = KINETIC_STOPS[0];
+    let s1 = KINETIC_STOPS[KINETIC_STOPS.length - 1];
+    for (let j = 0; j < KINETIC_STOPS.length - 1; j++) {
+      if (t >= KINETIC_STOPS[j][0] && t <= KINETIC_STOPS[j + 1][0]) {
+        s0 = KINETIC_STOPS[j];
+        s1 = KINETIC_STOPS[j + 1];
+        break;
+      }
+    }
+    const span = s1[0] - s0[0] || 1;
+    const f = Math.max(0, Math.min(1, (t - s0[0]) / span));
+    KINETIC_R[i] = Math.round(s0[1] + (s1[1] - s0[1]) * f);
+    KINETIC_G[i] = Math.round(s0[2] + (s1[2] - s0[2]) * f);
+    KINETIC_B[i] = Math.round(s0[3] + (s1[3] - s0[3]) * f);
   }
 
   function drawRoundedRectPath(ctx, x, y, w, h, r) {
@@ -103,9 +132,21 @@
 
   function createSimulation(canvas, field) {
     const ctx = canvas.getContext('2d', { alpha: false });
-    if (canvas.width !== CANVAS_SIZE || canvas.height !== CANVAS_SIZE) {
-      canvas.width = CANVAS_SIZE;
-      canvas.height = CANVAS_SIZE;
+
+    // Dynamic canvas & world domain state
+    let canvasW = BASE_CANVAS_SIZE;
+    let canvasH = BASE_CANVAS_SIZE;
+    let pixelCount = canvasW * canvasH;
+    let plateHalfX = 1;
+    let plateHalfY = 1;
+    let domainHalfX = DEFAULT_DOMAIN_HALF;
+    let domainHalfY = DEFAULT_DOMAIN_HALF;
+    let plateBoundX = 0.985;
+    let plateBoundY = 0.985;
+
+    if (canvas.width !== canvasW || canvas.height !== canvasH) {
+      canvas.width = canvasW;
+      canvas.height = canvasH;
     }
 
     // Particle SoA arrays
@@ -118,8 +159,10 @@
     // Coarse pile-pressure grid for anti-clump granular avalanching
     const pileCount = new Uint16Array(PILE_GRID * PILE_GRID);
 
-    // Uniform spatial hash grid for real grain-to-grain collisions (zero-GC typed arrays)
-    const cellHead = new Int32Array(COLLISION_GRID * COLLISION_GRID);
+    // Dynamic uniform spatial hash grid for real grain-to-grain collisions
+    let collGridW = Math.ceil((2 * plateHalfX) / GRAIN_DIAMETER);
+    let collGridH = Math.ceil((2 * plateHalfY) / GRAIN_DIAMETER);
+    let cellHead = new Int32Array(collGridW * collGridH);
     cellHead.fill(-1);
     const occupiedCells = new Int32Array(MAX_PARTICLES);
     const nextParticle = new Int32Array(MAX_PARTICLES);
@@ -130,22 +173,15 @@
     const tempGrid = new Float32Array(fieldSize * fieldSize);
     const tempScratch = new Float32Array(fieldSize * fieldSize);
 
-    // Density accumulation buffer + per-pixel kinetic glow + dirty-pixel tracker
-    const pixelCount = CANVAS_SIZE * CANVAS_SIZE;
-    const density = new Uint16Array(pixelCount);
-    const pixelGlow = new Float32Array(pixelCount);
-    const dirtyPixels = new Int32Array(pixelCount);
-    let dirtyCount = 0;
-
     // Reusable offscreen layers
     const plateCanvas = document.createElement('canvas');
-    plateCanvas.width = CANVAS_SIZE;
-    plateCanvas.height = CANVAS_SIZE;
+    plateCanvas.width = canvasW;
+    plateCanvas.height = canvasH;
     const plateCtx = plateCanvas.getContext('2d');
 
     const heatmapCanvas = document.createElement('canvas');
-    heatmapCanvas.width = CANVAS_SIZE;
-    heatmapCanvas.height = CANVAS_SIZE;
+    heatmapCanvas.width = canvasW;
+    heatmapCanvas.height = canvasH;
     const heatmapCtx = heatmapCanvas.getContext('2d');
 
     const heatmapLowCanvas = document.createElement('canvas');
@@ -167,11 +203,16 @@
     const thermalGlowImg = thermalGlowCtx.createImageData(fieldSize, fieldSize);
 
     const sandCanvas = document.createElement('canvas');
-    sandCanvas.width = CANVAS_SIZE;
-    sandCanvas.height = CANVAS_SIZE;
+    sandCanvas.width = canvasW;
+    sandCanvas.height = canvasH;
     const sandCtx = sandCanvas.getContext('2d');
-    const sandImageData = sandCtx.createImageData(CANVAS_SIZE, CANVAS_SIZE);
-    const sandBytes = sandImageData.data;
+    let sandImageData = sandCtx.createImageData(canvasW, canvasH);
+    let sandBytes = sandImageData.data;
+
+    let density = new Uint16Array(pixelCount);
+    let pixelGlow = new Float32Array(pixelCount);
+    let dirtyPixels = new Int32Array(pixelCount);
+    let dirtyCount = 0;
 
     // Fast deterministic xorshift32 PRNG
     let rngState = 0x9e3779b9;
@@ -184,11 +225,12 @@
       return rngState * 2.3283064365386963e-10;
     }
 
-    let shape = 'square';
+    let shape = 'square'; // 'square' | 'circle' | 'screen'
     let viewMode = 'sand'; // 'sand' | 'thermal' | 'hybrid'
     let sandPhysics = 'collisions'; // 'collisions' | 'even' | 'classic'
     let activeCount = 24000;
     let themeKey = 'quartz';
+    let plateThemeKey = 'obsidian';
     let showField = false;
     let drive = 1.2;
     let resonanceLock = 1.0;
@@ -200,143 +242,263 @@
     let heatmapDirty = true;
     let lastHeatmapRebuild = 0;
 
-    function clipPlate(targetCtx, p0, plateSpan, center, radiusPx) {
+    function worldToPixelX(x) {
+      return ((x + domainHalfX) / (domainHalfX * 2)) * canvasW;
+    }
+
+    function worldToPixelY(y) {
+      return ((y + domainHalfY) / (domainHalfY * 2)) * canvasH;
+    }
+
+    function resizeForAspect(aspect) {
+      let targetW = BASE_CANVAS_SIZE;
+      let targetH = BASE_CANVAS_SIZE;
+      let nextHalfX = 1;
+      let nextHalfY = 1;
+      let nextDomX = DEFAULT_DOMAIN_HALF;
+      let nextDomY = DEFAULT_DOMAIN_HALF;
+
+      if (shape === 'screen') {
+        const clampedAspect = Math.max(0.45, Math.min(2.6, Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9));
+        if (clampedAspect >= 1) {
+          targetH = 720;
+          targetW = Math.min(1280, Math.max(720, Math.round(720 * clampedAspect)));
+          nextHalfX = clampedAspect;
+          nextHalfY = 1;
+        } else {
+          targetW = 720;
+          targetH = Math.min(1280, Math.max(720, Math.round(720 / clampedAspect)));
+          nextHalfX = 1;
+          nextHalfY = 1 / clampedAspect;
+        }
+        // Edge-to-edge plate with zero bezel
+        nextDomX = nextHalfX;
+        nextDomY = nextHalfY;
+      }
+
+      const prevHalfX = plateHalfX;
+      const prevHalfY = plateHalfY;
+      const aspectChanged = Math.abs(nextHalfX - prevHalfX) > 1e-3 || Math.abs(nextHalfY - prevHalfY) > 1e-3;
+      const sizeChanged = targetW !== canvasW || targetH !== canvasH;
+
+      plateHalfX = nextHalfX;
+      plateHalfY = nextHalfY;
+      domainHalfX = nextDomX;
+      domainHalfY = nextDomY;
+      plateBoundX = shape === 'screen' ? plateHalfX - 0.012 : 0.985;
+      plateBoundY = shape === 'screen' ? plateHalfY - 0.012 : 0.985;
+
+      const nextGridW = Math.ceil((2 * plateHalfX) / GRAIN_DIAMETER);
+      const nextGridH = Math.ceil((2 * plateHalfY) / GRAIN_DIAMETER);
+      if (nextGridW !== collGridW || nextGridH !== collGridH) {
+        collGridW = nextGridW;
+        collGridH = nextGridH;
+        cellHead = new Int32Array(collGridW * collGridH);
+        cellHead.fill(-1);
+      }
+
+      if (sizeChanged) {
+        canvasW = targetW;
+        canvasH = targetH;
+        pixelCount = canvasW * canvasH;
+
+        canvas.width = canvasW;
+        canvas.height = canvasH;
+        plateCanvas.width = canvasW;
+        plateCanvas.height = canvasH;
+        heatmapCanvas.width = canvasW;
+        heatmapCanvas.height = canvasH;
+        sandCanvas.width = canvasW;
+        sandCanvas.height = canvasH;
+
+        sandImageData = sandCtx.createImageData(canvasW, canvasH);
+        sandBytes = sandImageData.data;
+
+        density = new Uint16Array(pixelCount);
+        pixelGlow = new Float32Array(pixelCount);
+        dirtyPixels = new Int32Array(pixelCount);
+        dirtyCount = 0;
+
+        plateDirty = true;
+        heatmapDirty = true;
+      }
+
+      if (aspectChanged && prevHalfX > 0 && prevHalfY > 0) {
+        const sx = plateHalfX / prevHalfX;
+        const sy = plateHalfY / prevHalfY;
+        for (let i = 0; i < MAX_PARTICLES; i++) {
+          px[i] *= sx;
+          py[i] *= sy;
+          enforceBounds(i);
+        }
+        collisionRelaxFrames = 8;
+        plateDirty = true;
+        heatmapDirty = true;
+      }
+    }
+
+    function clipPlate(targetCtx, p0x, p0y, plateW, plateH, centerX, centerY, radiusPx) {
       if (shape === 'circle') {
         targetCtx.beginPath();
-        targetCtx.arc(center, center, radiusPx, 0, Math.PI * 2);
+        targetCtx.arc(centerX, centerY, radiusPx, 0, Math.PI * 2);
+        targetCtx.clip();
+      } else if (shape === 'screen') {
+        targetCtx.beginPath();
+        targetCtx.rect(p0x, p0y, plateW, plateH);
         targetCtx.clip();
       } else {
-        drawRoundedRectPath(targetCtx, p0, p0, plateSpan, plateSpan, 14);
+        drawRoundedRectPath(targetCtx, p0x, p0y, plateW, plateH, 14);
         targetCtx.clip();
       }
     }
 
     function rebuildPlateCanvas() {
       const pCtx = plateCtx;
-      const isKinetic = themeKey === 'kinetic';
-      pCtx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      const pTheme = PLATE_THEMES[plateThemeKey] || PLATE_THEMES.obsidian;
+      const isFlatBlack = Boolean(pTheme.flatBlack);
+      const isScreen = shape === 'screen';
+      const br = pTheme.r;
+      const bg = pTheme.g;
+      const bb = pTheme.b;
 
-      // Outer bezel background
-      if (isKinetic) {
-        pCtx.fillStyle = '#020305';
-        pCtx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-      } else {
-        const bgGrad = pCtx.createRadialGradient(
-          CANVAS_SIZE * 0.5,
-          CANVAS_SIZE * 0.45,
-          CANVAS_SIZE * 0.1,
-          CANVAS_SIZE * 0.5,
-          CANVAS_SIZE * 0.5,
-          CANVAS_SIZE * 0.72
-        );
-        bgGrad.addColorStop(0, '#13171f');
-        bgGrad.addColorStop(1, '#090b0f');
-        pCtx.fillStyle = bgGrad;
-        pCtx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      pCtx.clearRect(0, 0, canvasW, canvasH);
+
+      // Outer bezel background (skipped in edge-to-edge Screen geometry)
+      if (!isScreen) {
+        if (isFlatBlack) {
+          pCtx.fillStyle = '#020305';
+          pCtx.fillRect(0, 0, canvasW, canvasH);
+        } else {
+          const surR = clampByte(br * 0.45);
+          const surG = clampByte(bg * 0.45);
+          const surB = clampByte(bb * 0.45);
+          const bgGrad = pCtx.createRadialGradient(
+            canvasW * 0.5,
+            canvasH * 0.45,
+            Math.min(canvasW, canvasH) * 0.1,
+            canvasW * 0.5,
+            canvasH * 0.5,
+            Math.max(canvasW, canvasH) * 0.72
+          );
+          bgGrad.addColorStop(0, 'rgb(' + clampByte(surR + 8) + ',' + clampByte(surG + 8) + ',' + clampByte(surB + 10) + ')');
+          bgGrad.addColorStop(1, 'rgb(' + Math.max(4, surR - 4) + ',' + Math.max(4, surG - 4) + ',' + Math.max(6, surB - 4) + ')');
+          pCtx.fillStyle = bgGrad;
+          pCtx.fillRect(0, 0, canvasW, canvasH);
+        }
       }
 
-      const p0 = worldToPixel(-1);
-      const p1 = worldToPixel(1);
-      const plateSpan = p1 - p0;
-      const center = CANVAS_SIZE * 0.5;
-      const radiusPx = plateSpan * 0.5;
+      const p0x = isScreen ? 0 : worldToPixelX(-plateHalfX);
+      const p1x = isScreen ? canvasW : worldToPixelX(plateHalfX);
+      const p0y = isScreen ? 0 : worldToPixelY(-plateHalfY);
+      const p1y = isScreen ? canvasH : worldToPixelY(plateHalfY);
+      const plateW = p1x - p0x;
+      const plateH = p1y - p0y;
+      const centerX = canvasW * 0.5;
+      const centerY = canvasH * 0.5;
+      const radiusPx = Math.min(plateW, plateH) * 0.5;
 
-      // Soft drop shadow beneath plate
-      if (!isKinetic) {
+      // Soft drop shadow beneath floating plate
+      if (!isScreen && !isFlatBlack) {
         pCtx.save();
         pCtx.shadowColor = 'rgba(0, 0, 0, 0.78)';
         pCtx.shadowBlur = 32;
         pCtx.shadowOffsetY = 10;
-        pCtx.fillStyle = '#151922';
+        pCtx.fillStyle = 'rgb(' + clampByte(br - 6) + ',' + clampByte(bg - 6) + ',' + clampByte(bb - 6) + ')';
         if (shape === 'circle') {
           pCtx.beginPath();
-          pCtx.arc(center, center, radiusPx, 0, Math.PI * 2);
+          pCtx.arc(centerX, centerY, radiusPx, 0, Math.PI * 2);
           pCtx.fill();
         } else {
-          drawRoundedRectPath(pCtx, p0, p0, plateSpan, plateSpan, 14);
+          drawRoundedRectPath(pCtx, p0x, p0y, plateW, plateH, 14);
           pCtx.fill();
         }
         pCtx.restore();
       }
 
-      // Clip to clean, uninterrupted plate surface (no center post)
+      // Clip to uninterrupted plate surface (no center post)
       pCtx.save();
-      clipPlate(pCtx, p0, plateSpan, center, radiusPx);
+      clipPlate(pCtx, p0x, p0y, plateW, plateH, centerX, centerY, radiusPx);
 
-      if (isKinetic) {
+      if (isFlatBlack) {
         pCtx.fillStyle = '#040507';
-        pCtx.fillRect(p0, p0, plateSpan, plateSpan);
+        pCtx.fillRect(p0x, p0y, plateW, plateH);
       } else {
+        const lum = 0.299 * br + 0.587 * bg + 0.114 * bb;
+        const maxSpan = Math.max(plateW, plateH);
         const metalGrad = pCtx.createRadialGradient(
-          center - plateSpan * 0.08,
-          center - plateSpan * 0.12,
-          plateSpan * 0.02,
-          center,
-          center,
-          plateSpan * 0.74
+          centerX - plateW * 0.08,
+          centerY - plateH * 0.12,
+          maxSpan * 0.02,
+          centerX,
+          centerY,
+          maxSpan * 0.76
         );
-        metalGrad.addColorStop(0, '#222833');
-        metalGrad.addColorStop(0.55, '#191e27');
-        metalGrad.addColorStop(1, '#11151c');
+        metalGrad.addColorStop(0, 'rgb(' + clampByte(br + 14) + ',' + clampByte(bg + 14) + ',' + clampByte(bb + 16) + ')');
+        metalGrad.addColorStop(0.55, 'rgb(' + br + ',' + bg + ',' + bb + ')');
+        metalGrad.addColorStop(1, 'rgb(' + clampByte(br - 12) + ',' + clampByte(bg - 12) + ',' + clampByte(bb - 12) + ')');
         pCtx.fillStyle = metalGrad;
-        pCtx.fillRect(p0, p0, plateSpan, plateSpan);
+        pCtx.fillRect(p0x, p0y, plateW, plateH);
 
-        // Subtle brushed-metal grain
+        // Subtle brushed-metal grain adapted for light or dark finishes
+        const grainRGB = lum > 140 ? '0, 0, 0' : '255, 255, 255';
+        const grainBase = lum > 140 ? 0.016 : 0.008;
         if (shape === 'circle') {
           pCtx.lineWidth = 1;
           for (let r = 10; r < radiusPx; r += 2) {
-            const alpha = 0.012 + ((r * 17) % 11) * 0.002;
-            pCtx.strokeStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(4) + ')';
+            const alpha = grainBase + ((r * 17) % 11) * 0.0018;
+            pCtx.strokeStyle = 'rgba(' + grainRGB + ', ' + alpha.toFixed(4) + ')';
             pCtx.beginPath();
-            pCtx.arc(center, center, r, 0, Math.PI * 2);
+            pCtx.arc(centerX, centerY, r, 0, Math.PI * 2);
             pCtx.stroke();
           }
         } else {
-          for (let y = Math.floor(p0); y < Math.ceil(p1); y += 2) {
-            const alpha = 0.008 + ((y * 29) % 13) * 0.0018;
-            pCtx.fillStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(4) + ')';
-            pCtx.fillRect(p0, y, plateSpan, 1);
+          for (let y = Math.floor(p0y); y < Math.ceil(p1y); y += 2) {
+            const alpha = grainBase + ((y * 29) % 13) * 0.0016;
+            pCtx.fillStyle = 'rgba(' + grainRGB + ', ' + alpha.toFixed(4) + ')';
+            pCtx.fillRect(p0x, y, plateW, 1);
           }
         }
 
         // Subtle studio vignette across plate edges
         const vig = pCtx.createRadialGradient(
-          center,
-          center,
-          plateSpan * 0.25,
-          center,
-          center,
-          plateSpan * 0.62
+          centerX,
+          centerY,
+          maxSpan * 0.25,
+          centerX,
+          centerY,
+          maxSpan * 0.65
         );
         vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        vig.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+        vig.addColorStop(1, lum > 140 ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.34)');
         pCtx.fillStyle = vig;
-        pCtx.fillRect(p0, p0, plateSpan, plateSpan);
+        pCtx.fillRect(p0x, p0y, plateW, plateH);
       }
 
       pCtx.restore();
 
-      // Crisp inner rim highlight / machined bevel
-      pCtx.save();
-      pCtx.lineWidth = isKinetic ? 1 : 2;
-      if (isKinetic) {
-        pCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      } else {
-        const rimGrad = pCtx.createLinearGradient(p0, p0, p1, p1);
-        rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
-        rimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.05)');
-        rimGrad.addColorStop(1, 'rgba(217, 155, 78, 0.16)');
-        pCtx.strokeStyle = rimGrad;
+      // Crisp inner rim highlight (omitted in edge-to-edge Screen geometry)
+      if (!isScreen) {
+        pCtx.save();
+        pCtx.lineWidth = isFlatBlack ? 1 : 2;
+        if (isFlatBlack) {
+          pCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        } else {
+          const rimGrad = pCtx.createLinearGradient(p0x, p0y, p1x, p1y);
+          rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
+          rimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.05)');
+          rimGrad.addColorStop(1, 'rgba(217, 155, 78, 0.16)');
+          pCtx.strokeStyle = rimGrad;
+        }
+        if (shape === 'circle') {
+          pCtx.beginPath();
+          pCtx.arc(centerX, centerY, radiusPx - 1, 0, Math.PI * 2);
+          pCtx.stroke();
+        } else {
+          drawRoundedRectPath(pCtx, p0x + 1, p0y + 1, plateW - 2, plateH - 2, 13);
+          pCtx.stroke();
+        }
+        pCtx.restore();
       }
-      if (shape === 'circle') {
-        pCtx.beginPath();
-        pCtx.arc(center, center, radiusPx - 1, 0, Math.PI * 2);
-        pCtx.stroke();
-      } else {
-        drawRoundedRectPath(pCtx, p0 + 1, p0 + 1, plateSpan - 2, plateSpan - 2, 13);
-        pCtx.stroke();
-      }
-      pCtx.restore();
 
       plateDirty = false;
     }
@@ -382,17 +544,22 @@
 
       heatmapLowCtx.putImageData(heatmapLowImg, 0, 0);
 
-      const p0 = worldToPixel(-1);
-      const p1 = worldToPixel(1);
-      const plateSpan = p1 - p0;
-      const center = CANVAS_SIZE * 0.5;
-      const radiusPx = plateSpan * 0.5;
+      const isScreen = shape === 'screen';
+      const p0x = isScreen ? 0 : worldToPixelX(-plateHalfX);
+      const p1x = isScreen ? canvasW : worldToPixelX(plateHalfX);
+      const p0y = isScreen ? 0 : worldToPixelY(-plateHalfY);
+      const p1y = isScreen ? canvasH : worldToPixelY(plateHalfY);
+      const plateW = p1x - p0x;
+      const plateH = p1y - p0y;
+      const centerX = canvasW * 0.5;
+      const centerY = canvasH * 0.5;
+      const radiusPx = Math.min(plateW, plateH) * 0.5;
 
-      heatmapCtx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      heatmapCtx.clearRect(0, 0, canvasW, canvasH);
       heatmapCtx.save();
-      clipPlate(heatmapCtx, p0, plateSpan, center, radiusPx);
+      clipPlate(heatmapCtx, p0x, p0y, plateW, plateH, centerX, centerY, radiusPx);
       heatmapCtx.imageSmoothingEnabled = true;
-      heatmapCtx.drawImage(heatmapLowCanvas, p0, p0, plateSpan, plateSpan);
+      heatmapCtx.drawImage(heatmapLowCanvas, p0x, p0y, plateW, plateH);
       heatmapCtx.restore();
 
       heatmapDirty = false;
@@ -403,13 +570,13 @@
       let x = 0;
       let y = 0;
       if (shape === 'circle') {
-        const r = Math.sqrt(rand() * 0.96) * PLATE_BOUND;
+        const r = Math.sqrt(rand() * 0.96) * 0.985;
         const theta = rand() * Math.PI * 2;
         x = r * Math.cos(theta);
         y = r * Math.sin(theta);
       } else {
-        x = (rand() * 2 - 1) * PLATE_BOUND;
-        y = (rand() * 2 - 1) * PLATE_BOUND;
+        x = (rand() * 2 - 1) * plateBoundX;
+        y = (rand() * 2 - 1) * plateBoundY;
       }
       px[i] = x;
       py[i] = y;
@@ -445,13 +612,14 @@
       let y = py[i];
 
       if (shape === 'circle') {
+        const bound = 0.985;
         const rr2 = x * x + y * y;
-        if (rr2 > PLATE_BOUND * PLATE_BOUND) {
+        if (rr2 > bound * bound) {
           const r = Math.sqrt(rr2);
           const nx = x / r;
           const ny = y / r;
-          x = nx * (PLATE_BOUND - 0.003 * rand());
-          y = ny * (PLATE_BOUND - 0.003 * rand());
+          x = nx * (bound - 0.003 * rand());
+          y = ny * (bound - 0.003 * rand());
           const vn = vx[i] * nx + vy[i] * ny;
           if (vn > 0) {
             vx[i] -= 1.35 * vn * nx;
@@ -459,18 +627,18 @@
           }
         }
       } else {
-        if (x < -PLATE_BOUND) {
-          x = -PLATE_BOUND + rand() * 0.004;
+        if (x < -plateBoundX) {
+          x = -plateBoundX + rand() * 0.004;
           vx[i] = Math.abs(vx[i]) * 0.35;
-        } else if (x > PLATE_BOUND) {
-          x = PLATE_BOUND - rand() * 0.004;
+        } else if (x > plateBoundX) {
+          x = plateBoundX - rand() * 0.004;
           vx[i] = -Math.abs(vx[i]) * 0.35;
         }
-        if (y < -PLATE_BOUND) {
-          y = -PLATE_BOUND + rand() * 0.004;
+        if (y < -plateBoundY) {
+          y = -plateBoundY + rand() * 0.004;
           vy[i] = Math.abs(vy[i]) * 0.35;
-        } else if (y > PLATE_BOUND) {
-          y = PLATE_BOUND - rand() * 0.004;
+        } else if (y > plateBoundY) {
+          y = plateBoundY - rand() * 0.004;
           vy[i] = -Math.abs(vy[i]) * 0.35;
         }
       }
@@ -481,11 +649,11 @@
 
     function thermalBrushAt(nx, ny, mode) {
       if (shape === 'circle' && nx * nx + ny * ny > 1.0) return;
-      if (Math.abs(nx) > 1.0 || Math.abs(ny) > 1.0) return;
+      if (Math.abs(nx) > plateHalfX || Math.abs(ny) > plateHalfY) return;
 
       const size = field.size;
-      const cx = ((nx + 1) * 0.5) * (size - 1);
-      const cy = ((ny + 1) * 0.5) * (size - 1);
+      const cx = ((nx + plateHalfX) / (2 * plateHalfX)) * (size - 1);
+      const cy = ((ny + plateHalfY) / (2 * plateHalfY)) * (size - 1);
       const rad = size * 0.075;
       const rad2 = rad * rad;
       const x0 = Math.max(0, Math.floor(cx - rad));
@@ -520,7 +688,7 @@
 
       if (shape === 'circle') {
         if (nx * nx + ny * ny > 0.99 * 0.99) return;
-      } else if (Math.abs(nx) > 0.99 || Math.abs(ny) > 0.99) {
+      } else if (Math.abs(nx) > plateHalfX || Math.abs(ny) > plateHalfY) {
         return;
       }
 
@@ -582,10 +750,13 @@
       const baseKick = 0.016 * s;
       const isKinetic = themeKey === 'kinetic';
       const glowKick = Math.min(1, s * 0.92);
+      const invHalfX = 1 / plateHalfX;
+      const invHalfY = 1 / plateHalfY;
+
       for (let i = 0; i < activeCount; i++) {
-        const x = px[i];
-        const y = py[i];
-        const distWeight = 0.65 + 0.55 * Math.min(1, Math.sqrt(x * x + y * y));
+        const nx = px[i] * invHalfX;
+        const ny = py[i] * invHalfY;
+        const distWeight = 0.65 + 0.55 * Math.min(1, Math.sqrt(nx * nx + ny * ny));
         const ang = rand() * 6.283185307179586;
         const mag = baseKick * distWeight * (0.35 + rand() * 0.9);
         vx[i] += Math.cos(ang) * mag;
@@ -632,7 +803,6 @@
           const avgNbr = (tempGrid[row + ixL] + tempGrid[row + ixR] + tempGrid[rowUp + ix] + tempGrid[rowDn + ix]) * inv4;
           const diffused = cur + (avgNbr - cur) * diffAlpha;
 
-          // Radiative + Newtonian cooling leaves lingering red ember afterglow
           const coolFactor = Math.max(0, 1 - dt * (1.25 + 1.15 * diffused));
           const amp = ampGrid[idx];
           let next = diffused * coolFactor + amp * amp * heatScale;
@@ -649,7 +819,6 @@
     function resolveAgainstList(i, startJ) {
       if (startJ === -1) return;
       const isCircle = shape === 'circle';
-      const boundSq = PLATE_BOUND * PLATE_BOUND;
       let j = startJ;
       let jCount = 0;
       while (j !== -1 && jCount < MAX_CELL_CHECKS) {
@@ -672,7 +841,6 @@
             ny = dy * invD;
           }
 
-          // Symmetric hard positional separation
           const corr = 0.48 * (GRAIN_DIAMETER - dist);
           const sx = nx * corr;
           const sy = ny * corr;
@@ -685,7 +853,6 @@
           px[j] = nxj;
           py[j] = nyj;
 
-          // Inelastic granular velocity impulse (dry silica restitution e = 0.12 -> factor 0.56)
           const vn = (vx[j] - vx[i]) * nx + (vy[j] - vy[i]) * ny;
           if (vn < 0) {
             const imp = -0.56 * vn;
@@ -697,15 +864,15 @@
             vy[j] += iy;
           }
 
-          // Enforce bounds only when separation actually pushes outside the plate
           if (isCircle) {
+            const boundSq = 0.985 * 0.985;
             if (nxi * nxi + nyi * nyi > boundSq) enforceBounds(i);
             if (nxj * nxj + nyj * nyj > boundSq) enforceBounds(j);
           } else {
-            if (nxi < -PLATE_BOUND || nxi > PLATE_BOUND || nyi < -PLATE_BOUND || nyi > PLATE_BOUND) {
+            if (nxi < -plateBoundX || nxi > plateBoundX || nyi < -plateBoundY || nyi > plateBoundY) {
               enforceBounds(i);
             }
-            if (nxj < -PLATE_BOUND || nxj > PLATE_BOUND || nyj < -PLATE_BOUND || nyj > PLATE_BOUND) {
+            if (nxj < -plateBoundX || nxj > plateBoundX || nyj < -plateBoundY || nyj > plateBoundY) {
               enforceBounds(j);
             }
           }
@@ -717,36 +884,36 @@
 
     function resolveCollisions() {
       const invCell = 1 / GRAIN_DIAMETER;
-      const maxC = COLLISION_GRID - 1;
+      const gw = collGridW;
+      const maxX = gw - 1;
+      const maxY = collGridH - 1;
       let occupiedCount = 0;
 
-      // Hash all active grains into uniform spatial grid, recording only occupied cells
       for (let i = 0; i < activeCount; i++) {
-        let cx = ((px[i] + 1) * invCell) | 0;
-        let cy = ((py[i] + 1) * invCell) | 0;
+        let cx = ((px[i] + plateHalfX) * invCell) | 0;
+        let cy = ((py[i] + plateHalfY) * invCell) | 0;
         if (cx < 0) cx = 0;
-        else if (cx > maxC) cx = maxC;
+        else if (cx > maxX) cx = maxX;
         if (cy < 0) cy = 0;
-        else if (cy > maxC) cy = maxC;
-        const cIdx = cy * COLLISION_GRID + cx;
+        else if (cy > maxY) cy = maxY;
+        const cIdx = cy * gw + cx;
         const prev = cellHead[cIdx];
         if (prev === -1) occupiedCells[occupiedCount++] = cIdx;
         nextParticle[i] = prev;
         cellHead[cIdx] = i;
       }
 
-      // Visit ONLY occupied cells (symmetric half-neighborhood: each pair checked once)
       for (let k = 0; k < occupiedCount; k++) {
         const cIdx = occupiedCells[k];
-        const cy = (cIdx / COLLISION_GRID) | 0;
-        const cx = cIdx - cy * COLLISION_GRID;
-        const hasNextRow = cy < maxC;
-        const nextRow = cIdx + COLLISION_GRID;
+        const cy = (cIdx / gw) | 0;
+        const cx = cIdx - cy * gw;
+        const hasNextRow = cy < maxY;
+        const nextRow = cIdx + gw;
 
-        const headR = cx < maxC ? cellHead[cIdx + 1] : -1;
+        const headR = cx < maxX ? cellHead[cIdx + 1] : -1;
         const headDL = hasNextRow && cx > 0 ? cellHead[nextRow - 1] : -1;
         const headD = hasNextRow ? cellHead[nextRow] : -1;
-        const headDR = hasNextRow && cx < maxC ? cellHead[nextRow + 1] : -1;
+        const headDR = hasNextRow && cx < maxX ? cellHead[nextRow + 1] : -1;
 
         let i = cellHead[cIdx];
         let iCount = 0;
@@ -761,7 +928,6 @@
         }
       }
 
-      // Reset ONLY occupied cell heads
       for (let k = 0; k < occupiedCount; k++) {
         cellHead[occupiedCells[k]] = -1;
       }
@@ -784,7 +950,6 @@
           }
           collisionRelaxFrames--;
         } else {
-          // Ensure velocities damp cleanly to rest when drive is 0
           for (let i = 0; i < activeCount; i++) {
             if (vx[i] !== 0 || vy[i] !== 0) {
               vx[i] *= 0.25;
@@ -813,15 +978,18 @@
       const avThreshold = isClassic ? 0.008 : 0.005;
       const velDamp = isClassic ? 0.45 : isCollisions ? 0.48 : 0.5;
 
-      // Bin active grains into coarse 200x200 pile-pressure grid (anti-clump mode only)
-      const pileScale = PILE_GRID * 0.5;
+      const invSpanX = 1 / (2 * plateHalfX);
+      const invSpanY = 1 / (2 * plateHalfY);
+      const invHalfX = 1 / plateHalfX;
+      const invHalfY = 1 / plateHalfY;
+
       const pileMax = PILE_GRID - 1;
       const pileActive = isEven && v > 0.015;
       if (pileActive) {
         pileCount.fill(0);
         for (let i = 0; i < activeCount; i++) {
-          let cx = ((px[i] + 1) * pileScale) | 0;
-          let cy = ((py[i] + 1) * pileScale) | 0;
+          let cx = ((px[i] + plateHalfX) * invSpanX * PILE_GRID) | 0;
+          let cy = ((py[i] + plateHalfY) * invSpanY * PILE_GRID) | 0;
           if (cx < 0) cx = 0;
           else if (cx > pileMax) cx = pileMax;
           if (cy < 0) cy = 0;
@@ -838,7 +1006,6 @@
 
       const size = field.size;
       const maxIdx = size - 1;
-      const halfGrid = maxIdx * 0.5;
       const ampGrid = field.ampGrid;
       const gxGrid = field.gradXGrid;
       const gyGrid = field.gradYGrid;
@@ -847,9 +1014,8 @@
         const x = px[i];
         const y = py[i];
 
-        // Bilinear lookup in [0, GRID_SIZE - 1]
-        let fx = (x + 1) * halfGrid;
-        let fy = (y + 1) * halfGrid;
+        let fx = (x + plateHalfX) * invSpanX * maxIdx;
+        let fy = (y + plateHalfY) * invSpanY * maxIdx;
         if (fx < 0) fx = 0;
         else if (fx > maxIdx) fx = maxIdx;
         if (fy < 0) fy = 0;
@@ -881,8 +1047,9 @@
         let nvy = vy[i];
 
         if (av > avThreshold) {
-          const gx = gxGrid[i00] * w00 + gxGrid[i10] * w10 + gxGrid[i01] * w01 + gxGrid[i11] * w11;
-          const gy = gyGrid[i00] * w00 + gyGrid[i10] * w10 + gyGrid[i01] * w01 + gyGrid[i11] * w11;
+          // Scale gradient by plate half-extents for isotropic rectangular physics
+          const gx = (gxGrid[i00] * w00 + gxGrid[i10] * w10 + gxGrid[i01] * w01 + gxGrid[i11] * w11) * invHalfX;
+          const gy = (gyGrid[i00] * w00 + gyGrid[i10] * w10 + gyGrid[i01] * w01 + gyGrid[i11] * w11) * invHalfY;
 
           const angle = rand() * 6.283185307179586;
           const mag = av * bounceGain * (0.35 + rand() * 0.9);
@@ -896,10 +1063,9 @@
           nvy *= 0.25;
         }
 
-        // Anti-clump granular pile-pressure avalanching (even mode only)
         if (pileActive) {
-          let cx = ((x + 1) * pileScale) | 0;
-          let cy = ((y + 1) * pileScale) | 0;
+          let cx = ((x + plateHalfX) * invSpanX * PILE_GRID) | 0;
+          let cy = ((y + plateHalfY) * invSpanY * PILE_GRID) | 0;
           if (cx < 0) cx = 0;
           else if (cx > pileMax) cx = pileMax;
           if (cy < 0) cy = 0;
@@ -951,7 +1117,7 @@
       }
     }
 
-    function renderThermalLayer(p0, plateSpan, center, radiusPx) {
+    function renderThermalLayer(p0x, p0y, plateW, plateH, centerX, centerY, radiusPx) {
       const size = field.size;
       const tData = thermalLowImg.data;
       const gData = thermalGlowImg.data;
@@ -977,13 +1143,9 @@
           const rawT = tempGrid[idx];
           const clamped = rawT > 1 ? 1 : rawT < 0 ? 0 : rawT;
           const lutIdx = (clamped * 255) | 0;
-          const r = BLACKBODY_R[lutIdx];
-          const g = BLACKBODY_G[lutIdx];
-          const b = BLACKBODY_B[lutIdx];
-
-          tData[p4] = r;
-          tData[p4 + 1] = g;
-          tData[p4 + 2] = b;
+          tData[p4] = BLACKBODY_R[lutIdx];
+          tData[p4 + 1] = BLACKBODY_G[lutIdx];
+          tData[p4 + 2] = BLACKBODY_B[lutIdx];
           tData[p4 + 3] = clamped > 0.01 ? 255 : 0;
 
           if (rawT > 0.72) {
@@ -1002,21 +1164,18 @@
       thermalGlowCtx.putImageData(thermalGlowImg, 0, 0);
 
       ctx.save();
-      clipPlate(ctx, p0, plateSpan, center, radiusPx);
+      clipPlate(ctx, p0x, p0y, plateW, plateH, centerX, centerY, radiusPx);
       ctx.imageSmoothingEnabled = true;
 
-      // Screen blend keeps cold brushed steel visible while antinodes glow molten white-gold
       ctx.globalCompositeOperation = 'screen';
-      ctx.drawImage(thermalLowCanvas, p0, p0, plateSpan, plateSpan);
+      ctx.drawImage(thermalLowCanvas, p0x, p0y, plateW, plateH);
 
-      // Subtle incandescent peak bloom
       ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(thermalGlowCanvas, p0, p0, plateSpan, plateSpan);
+      ctx.drawImage(thermalGlowCanvas, p0x, p0y, plateW, plateH);
       ctx.restore();
     }
 
     function renderSandLayer() {
-      // Clear only pixels occupied last frame for fast O(activeCount) reset
       for (let i = 0; i < dirtyCount; i++) {
         const pIdx = dirtyPixels[i];
         density[pIdx] = 0;
@@ -1030,13 +1189,15 @@
       dirtyCount = 0;
 
       const isKinetic = themeKey === 'kinetic';
-      const scale = CANVAS_SIZE / (DOMAIN_HALF * 2);
+      const scaleX = canvasW / (domainHalfX * 2);
+      const scaleY = canvasH / (domainHalfY * 2);
       const stampShoulders = sandPhysics === 'collisions' && activeCount <= 32000;
+
       for (let i = 0; i < activeCount; i++) {
-        const ix = ((px[i] + DOMAIN_HALF) * scale) | 0;
-        const iy = ((py[i] + DOMAIN_HALF) * scale) | 0;
-        if (ix >= 0 && ix < CANVAS_SIZE && iy >= 0 && iy < CANVAS_SIZE) {
-          const pIdx = iy * CANVAS_SIZE + ix;
+        const ix = ((px[i] + domainHalfX) * scaleX) | 0;
+        const iy = ((py[i] + domainHalfY) * scaleY) | 0;
+        if (ix >= 0 && ix < canvasW && iy >= 0 && iy < canvasH) {
+          const pIdx = iy * canvasW + ix;
           const cur = density[pIdx];
           if (cur === 0 && pixelGlow[pIdx] === 0) {
             dirtyPixels[dirtyCount++] = pIdx;
@@ -1052,7 +1213,6 @@
               const nextG = (prevG > g ? prevG : g) + g * 0.18;
               pixelGlow[pIdx] = nextG > 1.25 ? 1.25 : nextG;
 
-              // Subtle soft 4-neighbor halo glow for fast-moving sparks
               if (g > 0.25) {
                 const halo = g * 0.36;
                 if (ix > 0) {
@@ -1060,18 +1220,18 @@
                   if (density[lIdx] === 0 && pixelGlow[lIdx] === 0) dirtyPixels[dirtyCount++] = lIdx;
                   if (halo > pixelGlow[lIdx]) pixelGlow[lIdx] = halo;
                 }
-                if (ix + 1 < CANVAS_SIZE) {
+                if (ix + 1 < canvasW) {
                   const rIdx = pIdx + 1;
                   if (density[rIdx] === 0 && pixelGlow[rIdx] === 0) dirtyPixels[dirtyCount++] = rIdx;
                   if (halo > pixelGlow[rIdx]) pixelGlow[rIdx] = halo;
                 }
                 if (iy > 0) {
-                  const uIdx = pIdx - CANVAS_SIZE;
+                  const uIdx = pIdx - canvasW;
                   if (density[uIdx] === 0 && pixelGlow[uIdx] === 0) dirtyPixels[dirtyCount++] = uIdx;
                   if (halo > pixelGlow[uIdx]) pixelGlow[uIdx] = halo;
                 }
-                if (iy + 1 < CANVAS_SIZE) {
-                  const dIdx = pIdx + CANVAS_SIZE;
+                if (iy + 1 < canvasH) {
+                  const dIdx = pIdx + canvasW;
                   if (density[dIdx] === 0 && pixelGlow[dIdx] === 0) dirtyPixels[dirtyCount++] = dIdx;
                   if (halo > pixelGlow[dIdx]) pixelGlow[dIdx] = halo;
                 }
@@ -1080,15 +1240,15 @@
           }
 
           if (stampShoulders) {
-            if (ix + 1 < CANVAS_SIZE) {
+            if (ix + 1 < canvasW) {
               const rIdx = pIdx + 1;
               if (density[rIdx] === 0 && pixelGlow[rIdx] === 0) {
                 dirtyPixels[dirtyCount++] = rIdx;
               }
               if (density[rIdx] === 0) density[rIdx] = 1;
             }
-            if (iy + 1 < CANVAS_SIZE) {
-              const bIdx = pIdx + CANVAS_SIZE;
+            if (iy + 1 < canvasH) {
+              const bIdx = pIdx + canvasW;
               if (density[bIdx] === 0 && pixelGlow[bIdx] === 0) {
                 dirtyPixels[dirtyCount++] = bIdx;
               }
@@ -1104,7 +1264,6 @@
           const g = pixelGlow[idx];
           const p4 = idx * 4;
           if (g <= 0.01) {
-            // Pure black resting sand
             sandBytes[p4] = 4;
             sandBytes[p4 + 1] = 5;
             sandBytes[p4 + 2] = 7;
@@ -1163,17 +1322,20 @@
     function render() {
       if (plateDirty) rebuildPlateCanvas();
 
-      const p0 = worldToPixel(-1);
-      const p1 = worldToPixel(1);
-      const plateSpan = p1 - p0;
-      const center = CANVAS_SIZE * 0.5;
-      const radiusPx = plateSpan * 0.5;
+      const isScreen = shape === 'screen';
+      const p0x = isScreen ? 0 : worldToPixelX(-plateHalfX);
+      const p1x = isScreen ? canvasW : worldToPixelX(plateHalfX);
+      const p0y = isScreen ? 0 : worldToPixelY(-plateHalfY);
+      const p1y = isScreen ? canvasH : worldToPixelY(plateHalfY);
+      const plateW = p1x - p0x;
+      const plateH = p1y - p0y;
+      const centerX = canvasW * 0.5;
+      const centerY = canvasH * 0.5;
+      const radiusPx = Math.min(plateW, plateH) * 0.5;
 
-      // 1. Base brushed dark metal plate
       ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(plateCanvas, 0, 0);
 
-      // 2. Optional standing-wave heatmap (Sand view only)
       if (viewMode === 'sand' && showField) {
         if (heatmapDirty && performance.now() - lastHeatmapRebuild >= 45) {
           rebuildHeatmapCanvas();
@@ -1181,26 +1343,28 @@
         ctx.drawImage(heatmapCanvas, 0, 0);
       }
 
-      // 3. Heated metal blackbody glow layer
       if (viewMode === 'thermal' || viewMode === 'hybrid') {
-        renderThermalLayer(p0, plateSpan, center, radiusPx);
+        renderThermalLayer(p0x, p0y, plateW, plateH, centerX, centerY, radiusPx);
       }
 
-      // 4. Sand particle layer
       if (viewMode === 'sand' || viewMode === 'hybrid') {
         renderSandLayer();
       }
     }
 
-    function setShape(nextShape) {
-      const normalized = nextShape === 'circle' ? 'circle' : 'square';
-      if (shape === normalized) return;
+    function setShape(nextShape, aspect) {
+      const normalized =
+        nextShape === 'circle' ? 'circle' : nextShape === 'screen' ? 'screen' : 'square';
+      const changed = shape !== normalized;
       shape = normalized;
-      plateDirty = true;
-      heatmapDirty = true;
-      tempGrid.fill(0);
-      tempScratch.fill(0);
-      scatter();
+      resizeForAspect(aspect);
+      if (changed) {
+        plateDirty = true;
+        heatmapDirty = true;
+        tempGrid.fill(0);
+        tempScratch.fill(0);
+        scatter();
+      }
     }
 
     function setViewMode(nextMode) {
@@ -1239,15 +1403,42 @@
 
     function setTheme(key) {
       if (!THEMES[key]) return;
-      const wasKinetic = themeKey === 'kinetic';
-      const nowKinetic = key === 'kinetic';
       themeKey = key;
-      if (wasKinetic !== nowKinetic) {
-        plateDirty = true;
-      }
-      if (nowKinetic) {
+      if (key === 'kinetic') {
         grainGlow.fill(0);
       }
+    }
+
+    function setCustomSandColor(hex) {
+      const rgb = parseHexColor(hex);
+      if (!rgb) return false;
+      THEMES.custom.r = rgb.r;
+      THEMES.custom.g = rgb.g;
+      THEMES.custom.b = rgb.b;
+      THEMES.custom.hiR = clampByte(rgb.r + (255 - rgb.r) * 0.55);
+      THEMES.custom.hiG = clampByte(rgb.g + (255 - rgb.g) * 0.55);
+      THEMES.custom.hiB = clampByte(rgb.b + (255 - rgb.b) * 0.55);
+      themeKey = 'custom';
+      return true;
+    }
+
+    function setPlateTheme(key) {
+      if (!PLATE_THEMES[key]) return;
+      if (plateThemeKey === key) return;
+      plateThemeKey = key;
+      plateDirty = true;
+    }
+
+    function setCustomPlateColor(hex) {
+      const rgb = parseHexColor(hex);
+      if (!rgb) return false;
+      PLATE_THEMES.custom.hex = hex;
+      PLATE_THEMES.custom.r = rgb.r;
+      PLATE_THEMES.custom.g = rgb.g;
+      PLATE_THEMES.custom.b = rgb.b;
+      plateThemeKey = 'custom';
+      plateDirty = true;
+      return true;
     }
 
     function setShowField(nextShow) {
@@ -1282,16 +1473,29 @@
       link.click();
     }
 
-    // Initial particle scatter
+    function getDomain() {
+      return {
+        halfX: domainHalfX,
+        halfY: domainHalfY,
+        plateHalfX: plateHalfX,
+        plateHalfY: plateHalfY,
+        width: canvasW,
+        height: canvasH
+      };
+    }
+
     scatter();
 
     return {
-      CANVAS_SIZE: CANVAS_SIZE,
-      DOMAIN_HALF: DOMAIN_HALF,
+      CANVAS_SIZE: BASE_CANVAS_SIZE,
+      DOMAIN_HALF: DEFAULT_DOMAIN_HALF,
       THEMES: THEMES,
+      PLATE_THEMES: PLATE_THEMES,
       PILE_GRID: PILE_GRID,
-      worldToPixel: worldToPixel,
-      pixelToWorld: pixelToWorld,
+      worldToPixelX: worldToPixelX,
+      worldToPixelY: worldToPixelY,
+      getDomain: getDomain,
+      resizeForAspect: resizeForAspect,
       scatter: scatter,
       sprinkleAt: sprinkleAt,
       stirAt: stirAt,
@@ -1312,12 +1516,17 @@
       setConvergeBias: setConvergeBias,
       setActiveCount: setActiveCount,
       setTheme: setTheme,
+      setCustomSandColor: setCustomSandColor,
+      setPlateTheme: setPlateTheme,
+      setCustomPlateColor: setCustomPlateColor,
+      getPlateTheme: function () {
+        return plateThemeKey;
+      },
       setShowField: setShowField,
       markFieldUpdated: markFieldUpdated,
       setDrive: setDrive,
       setResonanceLock: setResonanceLock,
       exportPNG: exportPNG,
-      // Expose read-only references for headless verification
       _debug: {
         px: px,
         py: py,
@@ -1332,10 +1541,11 @@
 
   window.Chladni = window.Chladni || {};
   window.Chladni.Simulation = {
-    CANVAS_SIZE: CANVAS_SIZE,
-    DOMAIN_HALF: DOMAIN_HALF,
+    CANVAS_SIZE: BASE_CANVAS_SIZE,
+    DOMAIN_HALF: DEFAULT_DOMAIN_HALF,
     MAX_PARTICLES: MAX_PARTICLES,
     THEMES: THEMES,
+    PLATE_THEMES: PLATE_THEMES,
     createSimulation: createSimulation
   };
 })();
