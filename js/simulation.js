@@ -56,6 +56,26 @@
     return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
   }
 
+  function buildLutFromStops(stops, outR, outG, outB) {
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      let s0 = stops[0];
+      let s1 = stops[stops.length - 1];
+      for (let j = 0; j < stops.length - 1; j++) {
+        if (t >= stops[j][0] && t <= stops[j + 1][0]) {
+          s0 = stops[j];
+          s1 = stops[j + 1];
+          break;
+        }
+      }
+      const span = s1[0] - s0[0] || 1;
+      const f = Math.max(0, Math.min(1, (t - s0[0]) / span));
+      outR[i] = clampByte(s0[1] + (s1[1] - s0[1]) * f);
+      outG[i] = clampByte(s0[2] + (s1[2] - s0[2]) * f);
+      outB[i] = clampByte(s0[3] + (s1[3] - s0[3]) * f);
+    }
+  }
+
   // Precompute 256-entry perceptual blackbody forged-steel color ramp
   const BLACKBODY_STOPS = [
     [0.00, 0, 0, 0],
@@ -69,52 +89,53 @@
   const BLACKBODY_R = new Uint8Array(256);
   const BLACKBODY_G = new Uint8Array(256);
   const BLACKBODY_B = new Uint8Array(256);
-  for (let i = 0; i < 256; i++) {
-    const t = i / 255;
-    let s0 = BLACKBODY_STOPS[0];
-    let s1 = BLACKBODY_STOPS[BLACKBODY_STOPS.length - 1];
-    for (let j = 0; j < BLACKBODY_STOPS.length - 1; j++) {
-      if (t >= BLACKBODY_STOPS[j][0] && t <= BLACKBODY_STOPS[j + 1][0]) {
-        s0 = BLACKBODY_STOPS[j];
-        s1 = BLACKBODY_STOPS[j + 1];
-        break;
-      }
-    }
-    const span = s1[0] - s0[0] || 1;
-    const f = Math.max(0, Math.min(1, (t - s0[0]) / span));
-    BLACKBODY_R[i] = Math.round(s0[1] + (s1[1] - s0[1]) * f);
-    BLACKBODY_G[i] = Math.round(s0[2] + (s1[2] - s0[2]) * f);
-    BLACKBODY_B[i] = Math.round(s0[3] + (s1[3] - s0[3]) * f);
-  }
+  buildLutFromStops(BLACKBODY_STOPS, BLACKBODY_R, BLACKBODY_G, BLACKBODY_B);
 
-  // Precompute 256-entry kinetic glow RGB LUT (black at rest -> midnight blue -> electric cyan -> white)
-  const KINETIC_STOPS = [
-    [0.00, 4, 5, 7],
-    [0.16, 22, 40, 112],
-    [0.42, 30, 168, 255],
-    [0.72, 112, 246, 255],
-    [1.00, 255, 255, 255]
-  ];
+  // Dynamic 256-entry kinetic glow RGB LUT (customizable static -> moving glow -> white-hot peak)
   const KINETIC_R = new Uint8Array(256);
   const KINETIC_G = new Uint8Array(256);
   const KINETIC_B = new Uint8Array(256);
-  for (let i = 0; i < 256; i++) {
-    const t = i / 255;
-    let s0 = KINETIC_STOPS[0];
-    let s1 = KINETIC_STOPS[KINETIC_STOPS.length - 1];
-    for (let j = 0; j < KINETIC_STOPS.length - 1; j++) {
-      if (t >= KINETIC_STOPS[j][0] && t <= KINETIC_STOPS[j + 1][0]) {
-        s0 = KINETIC_STOPS[j];
-        s1 = KINETIC_STOPS[j + 1];
-        break;
+
+  function rebuildKineticLut(staticRgb, movingRgb) {
+    const sr = staticRgb.r;
+    const sg = staticRgb.g;
+    const sb = staticRgb.b;
+    const mr = movingRgb.r;
+    const mg = movingRgb.g;
+    const mb = movingRgb.b;
+
+    const stops = [
+      [0.00, sr, sg, sb],
+      [0.18, sr + (mr * 0.52 - sr) * 0.28, sg + (mg * 0.52 - sg) * 0.28, sb + (mb * 0.52 - sb) * 0.28],
+      [0.48, mr * 0.88, mg * 0.88, mb * 0.88],
+      [0.76, mr + (255 - mr) * 0.38, mg + (255 - mg) * 0.38, mb + (255 - mb) * 0.38],
+      [1.00, mr + (255 - mr) * 0.85, mg + (255 - mg) * 0.85, mb + (255 - mb) * 0.85]
+    ];
+
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      let s0 = stops[0];
+      let s1 = stops[stops.length - 1];
+      for (let j = 0; j < stops.length - 1; j++) {
+        if (t >= stops[j][0] && t <= stops[j + 1][0]) {
+          s0 = stops[j];
+          s1 = stops[j + 1];
+          break;
+        }
       }
+      const span = s1[0] - s0[0] || 1;
+      const f = Math.max(0, Math.min(1, (t - s0[0]) / span));
+      KINETIC_R[i] = clampByte(s0[1] + (s1[1] - s0[1]) * f);
+      KINETIC_G[i] = clampByte(s0[2] + (s1[2] - s0[2]) * f);
+      KINETIC_B[i] = clampByte(s0[3] + (s1[3] - s0[3]) * f);
     }
-    const span = s1[0] - s0[0] || 1;
-    const f = Math.max(0, Math.min(1, (t - s0[0]) / span));
-    KINETIC_R[i] = Math.round(s0[1] + (s1[1] - s0[1]) * f);
-    KINETIC_G[i] = Math.round(s0[2] + (s1[2] - s0[2]) * f);
-    KINETIC_B[i] = Math.round(s0[3] + (s1[3] - s0[3]) * f);
   }
+
+  let kineticStaticHex = '#040507';
+  let kineticMovingHex = '#38e8ff';
+  let kineticStaticRgb = { r: 4, g: 5, b: 7 };
+  let kineticMovingRgb = { r: 56, g: 232, b: 255 };
+  rebuildKineticLut(kineticStaticRgb, kineticMovingRgb);
 
   function drawRoundedRectPath(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -155,6 +176,35 @@
     const vx = new Float32Array(MAX_PARTICLES);
     const vy = new Float32Array(MAX_PARTICLES);
     const grainGlow = new Float32Array(MAX_PARTICLES);
+    const grainSlot = new Uint8Array(MAX_PARTICLES);
+    const grainMobility = new Float32Array(MAX_PARTICLES);
+    grainMobility.fill(1.0);
+    const grainR = new Uint8Array(MAX_PARTICLES);
+    const grainG = new Uint8Array(MAX_PARTICLES);
+    const grainB = new Uint8Array(MAX_PARTICLES);
+
+    // Multi-color album art state & dynamic 256-entry LUTs
+    const MIX_MOBILITY = [0.86, 0.97, 1.08, 1.20];
+    const ART_MOTION_R = new Uint8Array(256);
+    const ART_MOTION_G = new Uint8Array(256);
+    const ART_MOTION_B = new Uint8Array(256);
+    const ART_KINETIC_R = new Uint8Array(256);
+    const ART_KINETIC_G = new Uint8Array(256);
+    const ART_KINETIC_B = new Uint8Array(256);
+    const ART_THERMAL_R = new Uint8Array(256);
+    const ART_THERMAL_G = new Uint8Array(256);
+    const ART_THERMAL_B = new Uint8Array(256);
+    const artMixR = [242, 242, 242, 242];
+    const artMixG = [229, 229, 229, 229];
+    const artMixB = [204, 204, 204, 204];
+    let artColorMode = 'off'; // 'off' | 'motion' | 'mix' | 'shatter' | 'spatial' | 'duo'
+    let artData = null;
+
+    const artWashCanvas = document.createElement('canvas');
+    artWashCanvas.width = 16;
+    artWashCanvas.height = 16;
+    const artWashCtx = artWashCanvas.getContext('2d');
+    const artWashImg = artWashCtx.createImageData(16, 16);
 
     // Coarse pile-pressure grid for anti-clump granular avalanching
     const pileCount = new Uint16Array(PILE_GRID * PILE_GRID);
@@ -211,8 +261,12 @@
 
     let density = new Uint16Array(pixelCount);
     let pixelGlow = new Float32Array(pixelCount);
+    let pixelR = new Uint32Array(pixelCount);
+    let pixelG = new Uint32Array(pixelCount);
+    let pixelB = new Uint32Array(pixelCount);
     let dirtyPixels = new Int32Array(pixelCount);
     let dirtyCount = 0;
+    let dirtyHadColor = false;
 
     // Fast deterministic xorshift32 PRNG
     let rngState = 0x9e3779b9;
@@ -316,8 +370,12 @@
 
         density = new Uint16Array(pixelCount);
         pixelGlow = new Float32Array(pixelCount);
+        pixelR = new Uint32Array(pixelCount);
+        pixelG = new Uint32Array(pixelCount);
+        pixelB = new Uint32Array(pixelCount);
         dirtyPixels = new Int32Array(pixelCount);
         dirtyCount = 0;
+        dirtyHadColor = false;
 
         plateDirty = true;
         heatmapDirty = true;
@@ -349,6 +407,128 @@
       } else {
         drawRoundedRectPath(targetCtx, p0x, p0y, plateW, plateH, 14);
         targetCtx.clip();
+      }
+    }
+
+    function rebuildArtWashCanvas() {
+      if (!artData || !artData.plateWashGrid) return;
+      const gSize = artData.washGridSize || 16;
+      if (artWashCanvas.width !== gSize || artWashCanvas.height !== gSize) {
+        artWashCanvas.width = gSize;
+        artWashCanvas.height = gSize;
+      }
+      const src = artData.plateWashGrid;
+      const dst = artWashImg.data;
+      const total = gSize * gSize;
+      for (let i = 0; i < total; i++) {
+        const s3 = i * 3;
+        const d4 = i * 4;
+        dst[d4] = src[s3];
+        dst[d4 + 1] = src[s3 + 1];
+        dst[d4 + 2] = src[s3 + 2];
+        dst[d4 + 3] = 255;
+      }
+      artWashCtx.putImageData(artWashImg, 0, 0);
+    }
+
+    function rebuildArtLuts() {
+      if (!artData) return;
+      const deep = artData.deepRgb || artData.plateRgb;
+      const mid = artData.midRgb || artData.sandRgb;
+      const sand = artData.sandRgb;
+      const acc2 = artData.accent2Rgb || sand;
+      const hot = artData.hotRgb || sand;
+      const whiteHot = {
+        r: Math.round(hot.r + (255 - hot.r) * 0.72),
+        g: Math.round(hot.g + (255 - hot.g) * 0.72),
+        b: Math.round(hot.b + (255 - hot.b) * 0.72)
+      };
+
+      buildLutFromStops([
+        [0.00, sand.r, sand.g, sand.b],
+        [0.36, acc2.r, acc2.g, acc2.b],
+        [0.72, hot.r, hot.g, hot.b],
+        [1.00, whiteHot.r, whiteHot.g, whiteHot.b]
+      ], ART_MOTION_R, ART_MOTION_G, ART_MOTION_B);
+
+      buildLutFromStops([
+        [0.00, deep.r, deep.g, deep.b],
+        [0.24, mid.r, mid.g, mid.b],
+        [0.54, sand.r, sand.g, sand.b],
+        [0.80, hot.r, hot.g, hot.b],
+        [1.00, whiteHot.r, whiteHot.g, whiteHot.b]
+      ], ART_KINETIC_R, ART_KINETIC_G, ART_KINETIC_B);
+
+      if (artData.thermalStops && artData.thermalStops.length >= 2) {
+        buildLutFromStops(artData.thermalStops, ART_THERMAL_R, ART_THERMAL_G, ART_THERMAL_B);
+      }
+
+      if (artData.sandStops && artData.sandStops.length >= 4) {
+        for (let k = 0; k < 4; k++) {
+          artMixR[k] = artData.sandStops[k].r;
+          artMixG[k] = artData.sandStops[k].g;
+          artMixB[k] = artData.sandStops[k].b;
+        }
+      }
+
+      rebuildArtWashCanvas();
+    }
+
+    function assignMixSlots() {
+      if (!artData || !artData.sandStops || artData.sandStops.length < 4) {
+        grainSlot.fill(0);
+        grainMobility.fill(1.0);
+        return;
+      }
+      const w0 = artData.sandStops[0].weight;
+      const w1 = w0 + artData.sandStops[1].weight;
+      const w2 = w1 + artData.sandStops[2].weight;
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        // Deterministic spatial-independent hash so grain sorting stays even
+        let h = Math.imul(i ^ 0x45d9f3b, 0x27d4eb2d);
+        h = (h ^ (h >>> 15)) >>> 0;
+        const u = h * 2.3283064365386963e-10;
+        let slot = 3;
+        if (u < w0) slot = 0;
+        else if (u < w1) slot = 1;
+        else if (u < w2) slot = 2;
+        grainSlot[i] = slot;
+        grainMobility[i] = MIX_MOBILITY[slot];
+      }
+    }
+
+    function sampleArtColorAt(nx, ny, grid, gridSize, out) {
+      const maxG = gridSize - 1;
+      let gx = (((nx + plateHalfX) / (2 * plateHalfX)) * maxG) | 0;
+      let gy = (((ny + plateHalfY) / (2 * plateHalfY)) * maxG) | 0;
+      if (gx < 0) gx = 0;
+      else if (gx > maxG) gx = maxG;
+      if (gy < 0) gy = 0;
+      else if (gy > maxG) gy = maxG;
+      const idx = (gy * gridSize + gx) * 3;
+      out[0] = grid[idx];
+      out[1] = grid[idx + 1];
+      out[2] = grid[idx + 2];
+    }
+
+    function sampleArtToGrains() {
+      if (!artData || !artData.artGrid) return;
+      const grid = artData.artGrid;
+      const gridSize = artData.artGridSize || 32;
+      const maxG = gridSize - 1;
+      const invSpanX = 1 / (2 * plateHalfX);
+      const invSpanY = 1 / (2 * plateHalfY);
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        let gx = ((px[i] + plateHalfX) * invSpanX * maxG) | 0;
+        let gy = ((py[i] + plateHalfY) * invSpanY * maxG) | 0;
+        if (gx < 0) gx = 0;
+        else if (gx > maxG) gx = maxG;
+        if (gy < 0) gy = 0;
+        else if (gy > maxG) gy = maxG;
+        const idx = (gy * gridSize + gx) * 3;
+        grainR[i] = grid[idx];
+        grainG[i] = grid[idx + 1];
+        grainB[i] = grid[idx + 2];
       }
     }
 
@@ -419,7 +599,47 @@
       pCtx.save();
       clipPlate(pCtx, p0x, p0y, plateW, plateH, centerX, centerY, radiusPx);
 
-      if (isFlatBlack) {
+      const useArtWash = Boolean(artData && artData.plateWashGrid && artColorMode !== 'off' && artColorMode !== 'duo');
+      if (useArtWash) {
+        pCtx.imageSmoothingEnabled = true;
+        pCtx.drawImage(artWashCanvas, p0x, p0y, plateW, plateH);
+        if (artColorMode === 'shatter') {
+          pCtx.fillStyle = 'rgba(4, 5, 8, 0.45)';
+          pCtx.fillRect(p0x, p0y, plateW, plateH);
+        }
+        // Keep brushed-metal grain & studio vignette on top of the ambient wash
+        const grainRGB = '255, 255, 255';
+        const grainBase = 0.008;
+        if (shape === 'circle') {
+          pCtx.lineWidth = 1;
+          for (let r = 10; r < radiusPx; r += 2) {
+            const alpha = grainBase + ((r * 17) % 11) * 0.0018;
+            pCtx.strokeStyle = 'rgba(' + grainRGB + ', ' + alpha.toFixed(4) + ')';
+            pCtx.beginPath();
+            pCtx.arc(centerX, centerY, r, 0, Math.PI * 2);
+            pCtx.stroke();
+          }
+        } else {
+          for (let y = Math.floor(p0y); y < Math.ceil(p1y); y += 2) {
+            const alpha = grainBase + ((y * 29) % 13) * 0.0016;
+            pCtx.fillStyle = 'rgba(' + grainRGB + ', ' + alpha.toFixed(4) + ')';
+            pCtx.fillRect(p0x, y, plateW, 1);
+          }
+        }
+        const maxSpan = Math.max(plateW, plateH);
+        const vig = pCtx.createRadialGradient(
+          centerX,
+          centerY,
+          maxSpan * 0.25,
+          centerX,
+          centerY,
+          maxSpan * 0.65
+        );
+        vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+        pCtx.fillStyle = vig;
+        pCtx.fillRect(p0x, p0y, plateW, plateH);
+      } else if (isFlatBlack) {
         pCtx.fillStyle = '#040507';
         pCtx.fillRect(p0x, p0y, plateW, plateH);
       } else {
@@ -509,6 +729,14 @@
       const data = heatmapLowImg.data;
       const step = 2 / (size - 1);
 
+      const useArtWave = Boolean(artData && artColorMode !== 'off' && artData.wavePosRgb && artData.waveNegRgb);
+      const posR = useArtWave ? artData.wavePosRgb.r : 217;
+      const posG = useArtWave ? artData.wavePosRgb.g : 148;
+      const posB = useArtWave ? artData.wavePosRgb.b : 68;
+      const negR = useArtWave ? artData.waveNegRgb.r : 74;
+      const negG = useArtWave ? artData.waveNegRgb.g : 132;
+      const negB = useArtWave ? artData.waveNegRgb.b : 186;
+
       for (let iy = 0; iy < size; iy++) {
         const y = -1 + iy * step;
         const y2 = y * y;
@@ -530,13 +758,13 @@
           const az = Math.abs(z);
           const alpha = Math.pow(Math.max(0, az - 0.04) / 0.96, 1.05) * 110;
           if (z >= 0) {
-            data[p4] = 217;
-            data[p4 + 1] = 148;
-            data[p4 + 2] = 68;
+            data[p4] = posR;
+            data[p4 + 1] = posG;
+            data[p4 + 2] = posB;
           } else {
-            data[p4] = 74;
-            data[p4 + 1] = 132;
-            data[p4 + 2] = 186;
+            data[p4] = negR;
+            data[p4 + 1] = negG;
+            data[p4 + 2] = negB;
           }
           data[p4 + 3] = alpha;
         }
@@ -597,12 +825,15 @@
     }
 
     function scatter() {
-      const isKinetic = themeKey === 'kinetic';
+      const trackMotion = themeKey === 'kinetic' || Boolean(artData && artColorMode === 'motion');
       for (let i = 0; i < MAX_PARTICLES; i++) {
         placeGrainUniform(i);
-        if (isKinetic) {
+        if (trackMotion) {
           grainGlow[i] = 0.65 + rand() * 0.35;
         }
+      }
+      if (artData && artColorMode === 'shatter') {
+        sampleArtToGrains();
       }
       collisionRelaxFrames = 8;
     }
@@ -693,7 +924,9 @@
       }
 
       const batch = 180;
-      const isKinetic = themeKey === 'kinetic';
+      const trackMotion = themeKey === 'kinetic' || Boolean(artData && artColorMode === 'motion');
+      const isShatter = Boolean(artData && artColorMode === 'shatter' && artData.artGrid);
+      const tmpRgb = isShatter ? [0, 0, 0] : null;
       for (let b = 0; b < batch; b++) {
         const i = sprinkleCursor;
         sprinkleCursor = (sprinkleCursor + 1) % activeCount;
@@ -704,10 +937,16 @@
         py[i] = ny + gy;
         vx[i] = gx * 0.16;
         vy[i] = gy * 0.16;
-        if (isKinetic) {
+        if (trackMotion) {
           grainGlow[i] = Math.max(grainGlow[i], 0.72 + rand() * 0.28);
         }
         enforceBounds(i);
+        if (isShatter) {
+          sampleArtColorAt(px[i], py[i], artData.artGrid, artData.artGridSize || 32, tmpRgb);
+          grainR[i] = tmpRgb[0];
+          grainG[i] = tmpRgb[1];
+          grainB[i] = tmpRgb[2];
+        }
       }
       collisionRelaxFrames = 8;
     }
@@ -722,7 +961,7 @@
       const radius2 = radius * radius;
       const clampedDvx = Math.max(-0.08, Math.min(0.08, dvx));
       const clampedDvy = Math.max(-0.08, Math.min(0.08, dvy));
-      const isKinetic = themeKey === 'kinetic';
+      const trackMotion = themeKey === 'kinetic' || Boolean(artData && artColorMode === 'motion');
 
       for (let i = 0; i < activeCount; i++) {
         const dx = px[i] - nx;
@@ -736,7 +975,7 @@
         const pushR = 0.011 * f;
         vx[i] += clampedDvx * 0.55 * f + (dx / d) * pushR + (rand() - 0.5) * 0.008 * f;
         vy[i] += clampedDvy * 0.55 * f + (dy / d) * pushR + (rand() - 0.5) * 0.008 * f;
-        if (isKinetic) {
+        if (trackMotion) {
           const boost = Math.min(1, 0.35 + f * 0.8);
           if (boost > grainGlow[i]) grainGlow[i] = boost;
         }
@@ -748,7 +987,7 @@
       const s = Math.max(0, Math.min(2.5, strength));
       if (s <= 0.005) return;
       const baseKick = 0.016 * s;
-      const isKinetic = themeKey === 'kinetic';
+      const trackMotion = themeKey === 'kinetic' || Boolean(artData && artColorMode === 'motion');
       const glowKick = Math.min(1, s * 0.92);
       const invHalfX = 1 / plateHalfX;
       const invHalfY = 1 / plateHalfY;
@@ -761,7 +1000,7 @@
         const mag = baseKick * distWeight * (0.35 + rand() * 0.9);
         vx[i] += Math.cos(ang) * mag;
         vy[i] += Math.sin(ang) * mag;
-        if (isKinetic) {
+        if (trackMotion) {
           const g = Math.min(1, glowKick * distWeight * (0.45 + rand() * 0.65));
           if (g > grainGlow[i]) grainGlow[i] = g;
         }
@@ -939,6 +1178,9 @@
       const isEven = sandPhysics === 'even';
       const isClassic = sandPhysics === 'classic';
       const isKinetic = themeKey === 'kinetic';
+      const useArtMotion = Boolean(artData && artColorMode === 'motion');
+      const useArtMix = Boolean(artData && artColorMode === 'mix');
+      const trackMotion = isKinetic || useArtMotion;
       const glowDecay = Math.exp(-dt * 4.5);
 
       if (v <= 0.001) {
@@ -959,7 +1201,7 @@
             }
           }
         }
-        if (isKinetic) {
+        if (trackMotion) {
           for (let i = 0; i < activeCount; i++) {
             const g = grainGlow[i] * glowDecay;
             grainGlow[i] = g < 0.004 ? 0 : g;
@@ -1053,8 +1295,9 @@
 
           const angle = rand() * 6.283185307179586;
           const mag = av * bounceGain * (0.35 + rand() * 0.9);
-          const kickX = Math.cos(angle) * mag - gx * av * driftGain;
-          const kickY = Math.sin(angle) * mag - gy * av * driftGain;
+          const mob = useArtMix ? grainMobility[i] : 1.0;
+          const kickX = (Math.cos(angle) * mag - gx * av * driftGain) * mob;
+          const kickY = (Math.sin(angle) * mag - gy * av * driftGain) * mob;
 
           nvx = nvx * velDamp + kickX;
           nvy = nvy * velDamp + kickY;
@@ -1096,7 +1339,7 @@
         vy[i] = nvy;
         px[i] = x + nvx;
         py[i] = y + nvy;
-        if (isKinetic) {
+        if (trackMotion) {
           updateGrainGlow(i, Math.hypot(nvx, nvy), glowDecay);
         }
         enforceBounds(i);
@@ -1123,6 +1366,11 @@
       const gData = thermalGlowImg.data;
       const stepCoord = 2 / (size - 1);
       const isCircle = shape === 'circle';
+      const useArtThermal = Boolean(artData && artColorMode !== 'off');
+      const lutR = useArtThermal ? ART_THERMAL_R : BLACKBODY_R;
+      const lutG = useArtThermal ? ART_THERMAL_G : BLACKBODY_G;
+      const lutB = useArtThermal ? ART_THERMAL_B : BLACKBODY_B;
+      const hotRgb = useArtThermal && artData.hotRgb ? artData.hotRgb : null;
 
       for (let iy = 0; iy < size; iy++) {
         const y = -1 + iy * stepCoord;
@@ -1143,16 +1391,23 @@
           const rawT = tempGrid[idx];
           const clamped = rawT > 1 ? 1 : rawT < 0 ? 0 : rawT;
           const lutIdx = (clamped * 255) | 0;
-          tData[p4] = BLACKBODY_R[lutIdx];
-          tData[p4 + 1] = BLACKBODY_G[lutIdx];
-          tData[p4 + 2] = BLACKBODY_B[lutIdx];
+          tData[p4] = lutR[lutIdx];
+          tData[p4 + 1] = lutG[lutIdx];
+          tData[p4 + 2] = lutB[lutIdx];
           tData[p4 + 3] = clamped > 0.01 ? 255 : 0;
 
           if (rawT > 0.72) {
             const glowA = Math.min(1, (rawT - 0.72) / 0.55);
-            gData[p4] = 255;
-            gData[p4 + 1] = Math.round(180 + glowA * 68);
-            gData[p4 + 2] = Math.round(80 + glowA * 145);
+            if (hotRgb) {
+              const lift = 0.25 + glowA * 0.55;
+              gData[p4] = Math.round(hotRgb.r + (255 - hotRgb.r) * lift);
+              gData[p4 + 1] = Math.round(hotRgb.g + (255 - hotRgb.g) * lift);
+              gData[p4 + 2] = Math.round(hotRgb.b + (255 - hotRgb.b) * lift);
+            } else {
+              gData[p4] = 255;
+              gData[p4 + 1] = Math.round(180 + glowA * 68);
+              gData[p4 + 2] = Math.round(80 + glowA * 145);
+            }
             gData[p4 + 3] = Math.round(glowA * 92);
           } else {
             gData[p4 + 3] = 0;
@@ -1176,26 +1431,58 @@
     }
 
     function renderSandLayer() {
-      for (let i = 0; i < dirtyCount; i++) {
-        const pIdx = dirtyPixels[i];
-        density[pIdx] = 0;
-        pixelGlow[pIdx] = 0;
-        const p4 = pIdx * 4;
-        sandBytes[p4] = 0;
-        sandBytes[p4 + 1] = 0;
-        sandBytes[p4 + 2] = 0;
-        sandBytes[p4 + 3] = 0;
+      if (dirtyHadColor) {
+        for (let i = 0; i < dirtyCount; i++) {
+          const pIdx = dirtyPixels[i];
+          density[pIdx] = 0;
+          pixelGlow[pIdx] = 0;
+          pixelR[pIdx] = 0;
+          pixelG[pIdx] = 0;
+          pixelB[pIdx] = 0;
+          const p4 = pIdx * 4;
+          sandBytes[p4] = 0;
+          sandBytes[p4 + 1] = 0;
+          sandBytes[p4 + 2] = 0;
+          sandBytes[p4 + 3] = 0;
+        }
+      } else {
+        for (let i = 0; i < dirtyCount; i++) {
+          const pIdx = dirtyPixels[i];
+          density[pIdx] = 0;
+          pixelGlow[pIdx] = 0;
+          const p4 = pIdx * 4;
+          sandBytes[p4] = 0;
+          sandBytes[p4 + 1] = 0;
+          sandBytes[p4 + 2] = 0;
+          sandBytes[p4 + 3] = 0;
+        }
       }
       dirtyCount = 0;
 
       const isKinetic = themeKey === 'kinetic';
+      const artActive = Boolean(artData && artColorMode !== 'off');
+      const isArtMotion = artActive && artColorMode === 'motion';
+      const isArtMix = artActive && artColorMode === 'mix';
+      const isArtShatter = artActive && artColorMode === 'shatter';
+      const isArtSpatial = artActive && artColorMode === 'spatial' && Boolean(artData.brightArtGrid);
+      const isArtMulti = isArtMix || isArtShatter || isArtSpatial;
+      dirtyHadColor = isArtMulti;
+      const trackMotion = isKinetic || isArtMotion;
+
       const scaleX = canvasW / (domainHalfX * 2);
       const scaleY = canvasH / (domainHalfY * 2);
+      const invSpanX = 1 / (2 * plateHalfX);
+      const invSpanY = 1 / (2 * plateHalfY);
+      const spatialGrid = isArtSpatial ? artData.brightArtGrid : null;
+      const spatialSize = isArtSpatial ? (artData.artGridSize || 32) : 32;
+      const spatialMax = spatialSize - 1;
       const stampShoulders = sandPhysics === 'collisions' && activeCount <= 32000;
 
       for (let i = 0; i < activeCount; i++) {
-        const ix = ((px[i] + domainHalfX) * scaleX) | 0;
-        const iy = ((py[i] + domainHalfY) * scaleY) | 0;
+        const x = px[i];
+        const y = py[i];
+        const ix = ((x + domainHalfX) * scaleX) | 0;
+        const iy = ((y + domainHalfY) * scaleY) | 0;
         if (ix >= 0 && ix < canvasW && iy >= 0 && iy < canvasH) {
           const pIdx = iy * canvasW + ix;
           const cur = density[pIdx];
@@ -1206,14 +1493,44 @@
             density[pIdx] = cur + 1;
           }
 
-          if (isKinetic) {
+          let gr = 0;
+          let gg = 0;
+          let gb = 0;
+          if (isArtMulti) {
+            if (isArtMix) {
+              const slot = grainSlot[i];
+              gr = artMixR[slot];
+              gg = artMixG[slot];
+              gb = artMixB[slot];
+            } else if (isArtShatter) {
+              gr = grainR[i];
+              gg = grainG[i];
+              gb = grainB[i];
+            } else {
+              let gx = ((x + plateHalfX) * invSpanX * spatialMax) | 0;
+              let gy = ((y + plateHalfY) * invSpanY * spatialMax) | 0;
+              if (gx < 0) gx = 0;
+              else if (gx > spatialMax) gx = spatialMax;
+              if (gy < 0) gy = 0;
+              else if (gy > spatialMax) gy = spatialMax;
+              const sIdx = (gy * spatialSize + gx) * 3;
+              gr = spatialGrid[sIdx];
+              gg = spatialGrid[sIdx + 1];
+              gb = spatialGrid[sIdx + 2];
+            }
+            pixelR[pIdx] += gr;
+            pixelG[pIdx] += gg;
+            pixelB[pIdx] += gb;
+          }
+
+          if (trackMotion) {
             const g = grainGlow[i];
             if (g > 0) {
               const prevG = pixelGlow[pIdx];
               const nextG = (prevG > g ? prevG : g) + g * 0.18;
               pixelGlow[pIdx] = nextG > 1.25 ? 1.25 : nextG;
 
-              if (g > 0.25) {
+              if (isKinetic && g > 0.25) {
                 const halo = g * 0.36;
                 if (ix > 0) {
                   const lIdx = pIdx - 1;
@@ -1245,28 +1562,169 @@
               if (density[rIdx] === 0 && pixelGlow[rIdx] === 0) {
                 dirtyPixels[dirtyCount++] = rIdx;
               }
-              if (density[rIdx] === 0) density[rIdx] = 1;
+              if (density[rIdx] === 0) {
+                density[rIdx] = 1;
+                if (isArtMulti) {
+                  pixelR[rIdx] = gr;
+                  pixelG[rIdx] = gg;
+                  pixelB[rIdx] = gb;
+                }
+              }
             }
             if (iy + 1 < canvasH) {
               const bIdx = pIdx + canvasW;
               if (density[bIdx] === 0 && pixelGlow[bIdx] === 0) {
                 dirtyPixels[dirtyCount++] = bIdx;
               }
-              if (density[bIdx] === 0) density[bIdx] = 1;
+              if (density[bIdx] === 0) {
+                density[bIdx] = 1;
+                if (isArtMulti) {
+                  pixelR[bIdx] = gr;
+                  pixelG[bIdx] = gg;
+                  pixelB[bIdx] = gb;
+                }
+              }
             }
           }
         }
       }
 
-      if (isKinetic) {
+      const pulseBoost = 1 + visualPulse * 0.14;
+
+      if (isArtMotion) {
+        if (isKinetic) {
+          const deep = artData.deepRgb || kineticStaticRgb;
+          for (let i = 0; i < dirtyCount; i++) {
+            const idx = dirtyPixels[i];
+            const g = pixelGlow[idx];
+            const p4 = idx * 4;
+            if (g <= 0.01) {
+              sandBytes[p4] = deep.r;
+              sandBytes[p4 + 1] = deep.g;
+              sandBytes[p4 + 2] = deep.b;
+              sandBytes[p4 + 3] = density[idx] > 0 ? 255 : 0;
+            } else {
+              const clamped = g > 1 ? 1 : g;
+              const lutIdx = (clamped * 255) | 0;
+              sandBytes[p4] = ART_KINETIC_R[lutIdx];
+              sandBytes[p4 + 1] = ART_KINETIC_G[lutIdx];
+              sandBytes[p4 + 2] = ART_KINETIC_B[lutIdx];
+              sandBytes[p4 + 3] = density[idx] > 0 ? 255 : Math.min(255, Math.round(115 + clamped * 140));
+            }
+          }
+        } else {
+          for (let i = 0; i < dirtyCount; i++) {
+            const idx = dirtyPixels[i];
+            const count = density[idx];
+            if (count === 0) continue;
+            const g = pixelGlow[idx];
+            const lutIdx = ((g > 1 ? 1 : g < 0 ? 0 : g) * 255) | 0;
+            const tr = Math.min(255, ART_MOTION_R[lutIdx] * pulseBoost);
+            const tg = Math.min(255, ART_MOTION_G[lutIdx] * pulseBoost);
+            const tb = Math.min(255, ART_MOTION_B[lutIdx] * pulseBoost);
+            const p4 = idx * 4;
+
+            if (count === 1) {
+              const tone = 0.86 + ((idx * 17) & 7) * 0.03;
+              sandBytes[p4] = Math.min(255, tr * tone);
+              sandBytes[p4 + 1] = Math.min(255, tg * tone);
+              sandBytes[p4 + 2] = Math.min(255, tb * tone);
+              sandBytes[p4 + 3] = 148;
+            } else if (count <= 4) {
+              sandBytes[p4] = tr;
+              sandBytes[p4 + 1] = tg;
+              sandBytes[p4 + 2] = tb;
+              sandBytes[p4 + 3] = Math.round(188 + (count - 2) * 28);
+            } else {
+              const lift = Math.min(0.32, (count - 4) * 0.055);
+              sandBytes[p4] = Math.min(255, tr + (255 - tr) * lift);
+              sandBytes[p4 + 1] = Math.min(255, tg + (255 - tg) * lift);
+              sandBytes[p4 + 2] = Math.min(255, tb + (255 - tb) * lift);
+              sandBytes[p4 + 3] = 255;
+            }
+          }
+        }
+      } else if (isArtMulti) {
+        if (isKinetic) {
+          const sr = kineticStaticRgb.r;
+          const sg = kineticStaticRgb.g;
+          const sb = kineticStaticRgb.b;
+          const hr = artData.sandRgb.r;
+          const hg = artData.sandRgb.g;
+          const hb = artData.sandRgb.b;
+          for (let i = 0; i < dirtyCount; i++) {
+            const idx = dirtyPixels[i];
+            const count = density[idx];
+            const g = pixelGlow[idx];
+            const p4 = idx * 4;
+            if (count === 0) {
+              if (g > 0.01) {
+                const clamped = g > 1 ? 1 : g;
+                sandBytes[p4] = hr;
+                sandBytes[p4 + 1] = hg;
+                sandBytes[p4 + 2] = hb;
+                sandBytes[p4 + 3] = Math.min(255, Math.round(90 + clamped * 145));
+              }
+              continue;
+            }
+            const invC = 1 / count;
+            const ar = pixelR[idx] * invC;
+            const ag = pixelG[idx] * invC;
+            const ab = pixelB[idx] * invC;
+            const cg = g > 1 ? 1 : g < 0 ? 0 : g;
+            if (cg <= 0.65) {
+              const f = cg / 0.65;
+              sandBytes[p4] = Math.min(255, sr + (ar - sr) * f);
+              sandBytes[p4 + 1] = Math.min(255, sg + (ag - sg) * f);
+              sandBytes[p4 + 2] = Math.min(255, sb + (ab - sb) * f);
+            } else {
+              const f = ((cg - 0.65) / 0.35) * 0.45;
+              sandBytes[p4] = Math.min(255, ar + (255 - ar) * f);
+              sandBytes[p4 + 1] = Math.min(255, ag + (255 - ag) * f);
+              sandBytes[p4 + 2] = Math.min(255, ab + (255 - ab) * f);
+            }
+            sandBytes[p4 + 3] = 255;
+          }
+        } else {
+          for (let i = 0; i < dirtyCount; i++) {
+            const idx = dirtyPixels[i];
+            const count = density[idx];
+            if (count === 0) continue;
+            const invC = 1 / count;
+            const ar = Math.min(255, pixelR[idx] * invC * pulseBoost);
+            const ag = Math.min(255, pixelG[idx] * invC * pulseBoost);
+            const ab = Math.min(255, pixelB[idx] * invC * pulseBoost);
+            const p4 = idx * 4;
+
+            if (count === 1) {
+              const tone = 0.92 + ((idx * 17) & 7) * 0.02;
+              sandBytes[p4] = Math.min(255, ar * tone);
+              sandBytes[p4 + 1] = Math.min(255, ag * tone);
+              sandBytes[p4 + 2] = Math.min(255, ab * tone);
+              sandBytes[p4 + 3] = 182;
+            } else if (count <= 4) {
+              sandBytes[p4] = ar;
+              sandBytes[p4 + 1] = ag;
+              sandBytes[p4 + 2] = ab;
+              sandBytes[p4 + 3] = 210 + (count - 2) * 20;
+            } else {
+              const lift = Math.min(0.32, (count - 4) * 0.055);
+              sandBytes[p4] = Math.min(255, ar + (255 - ar) * lift);
+              sandBytes[p4 + 1] = Math.min(255, ag + (255 - ag) * lift);
+              sandBytes[p4 + 2] = Math.min(255, ab + (255 - ab) * lift);
+              sandBytes[p4 + 3] = 255;
+            }
+          }
+        }
+      } else if (isKinetic) {
         for (let i = 0; i < dirtyCount; i++) {
           const idx = dirtyPixels[i];
           const g = pixelGlow[idx];
           const p4 = idx * 4;
           if (g <= 0.01) {
-            sandBytes[p4] = 4;
-            sandBytes[p4 + 1] = 5;
-            sandBytes[p4 + 2] = 7;
+            sandBytes[p4] = kineticStaticRgb.r;
+            sandBytes[p4 + 1] = kineticStaticRgb.g;
+            sandBytes[p4 + 2] = kineticStaticRgb.b;
             sandBytes[p4 + 3] = density[idx] > 0 ? 255 : 0;
           } else {
             const clamped = g > 1 ? 1 : g;
@@ -1279,7 +1737,6 @@
         }
       } else {
         const theme = THEMES[themeKey] || THEMES.quartz;
-        const pulseBoost = 1 + visualPulse * 0.14;
         const tr = Math.min(255, theme.r * pulseBoost);
         const tg = Math.min(255, theme.g * pulseBoost);
         const tb = Math.min(255, theme.b * pulseBoost);
@@ -1422,6 +1879,40 @@
       return true;
     }
 
+    function setKineticColors(staticHex, movingHex) {
+      let changed = false;
+      if (typeof staticHex === 'string') {
+        const sRgb = parseHexColor(staticHex);
+        if (sRgb) {
+          kineticStaticHex = staticHex.toLowerCase();
+          kineticStaticRgb = sRgb;
+          THEMES.kinetic.r = sRgb.r;
+          THEMES.kinetic.g = sRgb.g;
+          THEMES.kinetic.b = sRgb.b;
+          changed = true;
+        }
+      }
+      if (typeof movingHex === 'string') {
+        const mRgb = parseHexColor(movingHex);
+        if (mRgb) {
+          kineticMovingHex = movingHex.toLowerCase();
+          kineticMovingRgb = mRgb;
+          THEMES.kinetic.hiR = mRgb.r;
+          THEMES.kinetic.hiG = mRgb.g;
+          THEMES.kinetic.hiB = mRgb.b;
+          changed = true;
+        }
+      }
+      if (changed) {
+        rebuildKineticLut(kineticStaticRgb, kineticMovingRgb);
+      }
+      return changed;
+    }
+
+    function getKineticColors() {
+      return { staticHex: kineticStaticHex, movingHex: kineticMovingHex };
+    }
+
     function setPlateTheme(key) {
       if (!PLATE_THEMES[key]) return;
       if (plateThemeKey === key) return;
@@ -1439,6 +1930,46 @@
       plateThemeKey = 'custom';
       plateDirty = true;
       return true;
+    }
+
+    function setArtPalette(nextArtData) {
+      const isNewArt = nextArtData !== artData;
+      artData = nextArtData || null;
+      if (artData) {
+        rebuildArtLuts();
+        assignMixSlots();
+      } else {
+        grainMobility.fill(1.0);
+      }
+      plateDirty = true;
+      heatmapDirty = true;
+      if (artData && artColorMode === 'shatter' && isNewArt) {
+        scatter();
+      }
+    }
+
+    function setArtColorMode(nextMode) {
+      const valid = nextMode === 'motion' || nextMode === 'mix' || nextMode === 'shatter' || nextMode === 'spatial' || nextMode === 'duo';
+      const normalized = valid ? nextMode : 'off';
+      const changed = normalized !== artColorMode;
+      artColorMode = normalized;
+      plateDirty = true;
+      heatmapDirty = true;
+      if (artData && normalized === 'mix') {
+        assignMixSlots();
+      } else if (normalized !== 'mix') {
+        grainMobility.fill(1.0);
+      }
+      if (artData && normalized === 'shatter' && changed) {
+        scatter();
+      }
+      if (normalized === 'motion') {
+        grainGlow.fill(0.28);
+      }
+    }
+
+    function getArtColorMode() {
+      return artColorMode;
     }
 
     function setShowField(nextShow) {
@@ -1517,8 +2048,14 @@
       setActiveCount: setActiveCount,
       setTheme: setTheme,
       setCustomSandColor: setCustomSandColor,
+      setKineticColors: setKineticColors,
+      getKineticColors: getKineticColors,
       setPlateTheme: setPlateTheme,
       setCustomPlateColor: setCustomPlateColor,
+      setArtPalette: setArtPalette,
+      setArtColorMode: setArtColorMode,
+      getArtColorMode: getArtColorMode,
+      sampleArtToGrains: sampleArtToGrains,
       getPlateTheme: function () {
         return plateThemeKey;
       },
@@ -1533,6 +2070,11 @@
         vx: vx,
         vy: vy,
         grainGlow: grainGlow,
+        grainSlot: grainSlot,
+        grainMobility: grainMobility,
+        grainR: grainR,
+        grainG: grainG,
+        grainB: grainB,
         tempGrid: tempGrid,
         pileCount: pileCount
       }

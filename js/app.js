@@ -168,6 +168,21 @@
   const fieldToggle = document.getElementById('fieldToggle');
   const fieldTogglePrev = document.getElementById('fieldTogglePrev');
   const fieldToggleNext = document.getElementById('fieldToggleNext');
+  const artColorsToggle = document.getElementById('artColorsToggle');
+  const artColorsPrev = document.getElementById('artColorsPrev');
+  const artColorsNext = document.getElementById('artColorsNext');
+  const artColorModeRow = document.getElementById('artColorModeRow');
+  const artModePrev = document.getElementById('artModePrev');
+  const artModeNext = document.getElementById('artModeNext');
+  const artModeReadout = document.getElementById('artModeReadout');
+  const artModeDesc = document.getElementById('artModeDesc');
+  const artSwatches = [
+    document.getElementById('artSw0'),
+    document.getElementById('artSw1'),
+    document.getElementById('artSw2'),
+    document.getElementById('artSw3'),
+    document.getElementById('artSw4')
+  ];
   const sandMaterialGroup = document.getElementById('sandMaterialGroup');
   const plateThemeName = document.getElementById('plateThemeName');
   const customPlateColor = document.getElementById('customPlateColor');
@@ -175,6 +190,12 @@
   const themeName = document.getElementById('themeName');
   const customSandColor = document.getElementById('customSandColor');
   const swatchButtons = Array.prototype.slice.call(document.querySelectorAll('[data-theme]'));
+  const kineticSwatchSq = document.getElementById('kineticSwatchSq');
+  const kineticColorsGroup = document.getElementById('kineticColorsGroup');
+  const kineticStaticColor = document.getElementById('kineticStaticColor');
+  const kineticStaticHex = document.getElementById('kineticStaticHex');
+  const kineticMovingColor = document.getElementById('kineticMovingColor');
+  const kineticMovingHex = document.getElementById('kineticMovingHex');
 
   // Presets
   const presetGrid = document.getElementById('presetGrid');
@@ -186,10 +207,64 @@
   const helpDrawer = document.getElementById('helpDrawer');
   const helpChevron = document.getElementById('helpChevron');
 
+  // Now Playing / Spotify Dock
+  const npIdleBar = document.getElementById('npIdleBar');
+  const npIdleLabel = document.getElementById('npIdleLabel');
+  const btnSpotifySetup = document.getElementById('btnSpotifySetup');
+  const btnSpotifyDisconnectIdle = document.getElementById('btnSpotifyDisconnectIdle');
+  const npSetupBox = document.getElementById('npSetupBox');
+  const btnSpotifyCancel = document.getElementById('btnSpotifyCancel');
+  const spotifyClientIdInput = document.getElementById('spotifyClientIdInput');
+  const btnSpotifyAuth = document.getElementById('btnSpotifyAuth');
+  const spotifyRedirectUri = document.getElementById('spotifyRedirectUri');
+  const btnCopyRedirectUri = document.getElementById('btnCopyRedirectUri');
+  const spotifyLocalhostWarn = document.getElementById('spotifyLocalhostWarn');
+  const spotifySetupError = document.getElementById('spotifySetupError');
+  const npCard = document.getElementById('npCard');
+  const npLiveDot = document.getElementById('npLiveDot');
+  const npSourceLabel = document.getElementById('npSourceLabel');
+  const btnNpCollapse = document.getElementById('btnNpCollapse');
+  const btnNpDisconnect = document.getElementById('btnNpDisconnect');
+  const npArtImg = document.getElementById('npArtImg');
+  const npArtFallback = document.getElementById('npArtFallback');
+  const npTitle = document.getElementById('npTitle');
+  const npArtist = document.getElementById('npArtist');
+  const npProgressFill = document.getElementById('npProgressFill');
+  const npProgressTime = document.getElementById('npProgressTime');
+  const npControls = document.getElementById('npControls');
+  const btnNpPrev = document.getElementById('btnNpPrev');
+  const btnNpPlayPause = document.getElementById('btnNpPlayPause');
+  const btnNpNext = document.getElementById('btnNpNext');
+  const btnNpMatchColors = document.getElementById('btnNpMatchColors');
+  const npMatchSwatches = [
+    document.getElementById('npMatchSw0'),
+    document.getElementById('npMatchSw1'),
+    document.getElementById('npMatchSw2'),
+    document.getElementById('npMatchSw3')
+  ];
+  const npMatchLabel = document.getElementById('npMatchLabel');
+  const btnNpArtMode = document.getElementById('btnNpArtMode');
+  const npCardError = document.getElementById('npCardError');
+
   const SHAPE_ORDER = ['square', 'circle', 'screen'];
   const PHYSICS_ORDER = ['collisions', 'even', 'classic'];
   const PHYSICS_LABELS = { collisions: 'COLLISIONS', even: 'ANTI-CLUMP', classic: 'CLASSIC' };
   const VIEW_ORDER = ['sand', 'thermal', 'hybrid'];
+  const ART_MODE_ORDER = ['motion', 'mix', 'shatter', 'spatial', 'duo'];
+  const ART_MODE_LABELS = {
+    motion: 'MOTION',
+    mix: 'SORTED MIX',
+    shatter: 'SHATTER',
+    spatial: 'SPATIAL',
+    duo: '2-COLOR'
+  };
+  const ART_MODE_DESCS = {
+    motion: '4-STOP VELOCITY RAMP + PLATE WASH',
+    mix: '4-COLOR MASS-SORTED SAND BLEND',
+    shatter: 'ALBUM ART SAND PAINTING SHATTER',
+    spatial: 'LIVE COVER PROJECTION ON GRAINS',
+    duo: 'DOMINANT PLATE + ACCENT SAND'
+  };
   const STYLE_ORDER = ['morph', 'edm', 'bands', 'sweep', 'raw'];
   const STYLE_LABELS = {
     morph: 'BEAT MORPH',
@@ -214,6 +289,10 @@
     theme: 'quartz',
     plateTheme: 'obsidian',
     prevPlateTheme: 'obsidian',
+    artColorSync: false,
+    artColorMode: 'motion', // 'motion' | 'mix' | 'shatter' | 'spatial' | 'duo'
+    kineticStaticHex: '#040507',
+    kineticMovingHex: '#38e8ff',
     viewMode: 'sand', // 'sand' | 'thermal' | 'hybrid'
     showField: false,
     tool: 'sprinkle',
@@ -322,16 +401,61 @@
   function updateSurfaceHUD() {
     const pt = Simulation.PLATE_THEMES[state.plateTheme] || Simulation.PLATE_THEMES.obsidian;
     const st = Simulation.THEMES[state.theme] || Simulation.THEMES.quartz;
-    hudPlateSwatch.style.background = toHexColor(pt.r, pt.g, pt.b);
-    hudPlateLabel.textContent = plateThemeName.textContent;
+    const plateHex = toHexColor(pt.r, pt.g, pt.b);
+    const sandHex = state.theme === 'kinetic' ? state.kineticMovingHex : toHexColor(st.r, st.g, st.b);
+    const artActive = Boolean(state.artColorSync && lastExtractedPalette);
+
+    hudPlateSwatch.style.background = plateHex;
+    if (artActive) {
+      hudPlateLabel.textContent =
+        state.artColorMode === 'duo'
+          ? lastExtractedPalette.plateHex.toUpperCase()
+          : 'ART WASH';
+    } else {
+      hudPlateLabel.textContent = plateThemeName.textContent;
+    }
+
     if (state.theme === 'kinetic') {
-      hudSandSwatch.style.background = '#000000';
-      hudSandSwatch.style.borderColor = '#38e8ff';
+      hudSandSwatch.style.background = state.kineticStaticHex;
+      hudSandSwatch.style.borderColor = state.kineticMovingHex;
+      kineticSwatchSq.style.background = state.kineticStaticHex;
+      kineticSwatchSq.style.borderColor = state.kineticMovingHex;
     } else {
       hudSandSwatch.style.background = toHexColor(st.r, st.g, st.b);
       hudSandSwatch.style.borderColor = 'rgba(255,255,255,0.45)';
     }
-    hudSandLabel.textContent = themeName.textContent;
+
+    if (artActive) {
+      hudSandLabel.textContent = 'ART: ' + (ART_MODE_LABELS[state.artColorMode] || 'MOTION');
+      const p = lastExtractedPalette;
+      const sw5 = [
+        p.deepHex || p.plateHex,
+        p.plateHex,
+        p.midHex || p.sandHex,
+        p.accent2Hex || p.sandHex,
+        p.sandHex
+      ];
+      for (let i = 0; i < artSwatches.length; i++) {
+        if (artSwatches[i]) artSwatches[i].style.background = sw5[i];
+      }
+      const sw4 =
+        p.sandStops && p.sandStops.length >= 4
+          ? [p.sandStops[0].hex, p.sandStops[1].hex, p.sandStops[2].hex, p.sandStops[3].hex]
+          : [p.plateHex, p.midHex || p.sandHex, p.accent2Hex || p.sandHex, p.sandHex];
+      for (let i = 0; i < npMatchSwatches.length; i++) {
+        if (npMatchSwatches[i]) npMatchSwatches[i].style.background = sw4[i];
+      }
+    } else {
+      hudSandLabel.textContent = themeName.textContent;
+      const fallback5 = [plateHex, plateHex, sandHex, sandHex, sandHex];
+      for (let i = 0; i < artSwatches.length; i++) {
+        if (artSwatches[i]) artSwatches[i].style.background = fallback5[i];
+      }
+      const fallback4 = [plateHex, plateHex, sandHex, sandHex];
+      for (let i = 0; i < npMatchSwatches.length; i++) {
+        if (npMatchSwatches[i]) npMatchSwatches[i].style.background = fallback4[i];
+      }
+    }
 
     const dom = sim.getDomain();
     stageCaption.textContent =
@@ -472,11 +596,22 @@
     hudLockLed.classList.remove('locked', 'partial', 'live');
     if (state.driverMode === 'music') {
       const src = MusicEngine.getSourceType();
-      hudLockLabel.textContent = src ? 'MUSIC LIVE' : 'MUSIC IDLE';
-      if (src && (beatPulse || 0) > 0.35) {
-        hudLockLed.classList.add('locked');
-      } else if (src) {
-        hudLockLed.classList.add('partial');
+      const spConnected = Boolean(npState && npState.spotifyConnected);
+      const spPlaying = Boolean(spConnected && npState.spotifyTrack && npState.spotifyTrack.isPlaying);
+      if (src) {
+        hudLockLabel.textContent = spPlaying ? 'SPOTIFY LIVE' : 'MUSIC LIVE';
+        if ((beatPulse || 0) > 0.35) {
+          hudLockLed.classList.add('locked');
+        } else {
+          hudLockLed.classList.add('partial');
+        }
+      } else if (spConnected) {
+        hudLockLabel.textContent = spPlaying ? 'SPOTIFY READY' : 'SPOTIFY IDLE';
+        if (spPlaying) {
+          hudLockLed.classList.add('partial');
+        }
+      } else {
+        hudLockLabel.textContent = 'MUSIC IDLE';
       }
     } else if (state.driverMode === 'mode') {
       hudLockLabel.textContent = 'MODE LOCK';
@@ -1060,6 +1195,10 @@
       setDriverMode('music');
     }
     showMusicStatus('LOADING ' + file.name.toUpperCase() + '...', false);
+    const metaPromise =
+      window.Chladni.Spotify && typeof window.Chladni.Spotify.parseAudioFileMetadata === 'function'
+        ? window.Chladni.Spotify.parseAudioFileMetadata(file)
+        : Promise.resolve(null);
     const res = await MusicEngine.loadFile(file);
     if (!res.ok) {
       showMusicStatus((res.error || 'COULD NOT PLAY AUDIO FILE.').toUpperCase(), true);
@@ -1069,12 +1208,327 @@
       showMusicStatus('', false);
     }
     syncPlayerCard();
+    const meta = await metaPromise;
+    if (meta && MusicEngine.getSourceType() === 'file') {
+      setLocalNowPlaying(meta);
+    }
   }
 
-  MusicEngine.setOnStateChange(function () {
+  MusicEngine.setOnStateChange(function (ev) {
     syncPlayerCard();
+    if (ev === 'stopped' && npState.source === 'file') {
+      clearLocalNowPlaying();
+    }
     updateHUD(0);
   });
+
+  // Now Playing / Spotify PKCE Integration
+  const npState = {
+    source: null, // null | 'spotify' | 'file' | 'preview'
+    collapsed: false,
+    spotifyConnected: false,
+    spotifyAutoSwitched: false,
+    spotifyTrack: null,
+    localMeta: null,
+    previewTrack: null,
+    lastProgressUpdate: 0,
+    lastLocalArtUrl: null
+  };
+
+  function showNpSetupError(msg) {
+    if (!msg) {
+      npSetupErrorSet('');
+      return;
+    }
+    npSetupErrorSet(msg);
+  }
+
+  function npSetupErrorSet(msg) {
+    spotifySetupError.hidden = !msg;
+    spotifySetupError.textContent = msg;
+  }
+
+  function showNpCardError(msg) {
+    npCardError.hidden = !msg;
+    npCardError.textContent = msg || '';
+  }
+
+  function renderNowPlayingDock() {
+    // Priority: active local file -> preview -> live Spotify track
+    const fileActive = MusicEngine.getSourceType() === 'file' && Boolean(npState.localMeta);
+    const previewActive = Boolean(npState.previewTrack);
+    const spActive = Boolean(npState.spotifyTrack);
+
+    if (fileActive) {
+      npState.source = 'file';
+      npIdleBar.hidden = true;
+      npSetupBox.hidden = true;
+      npCard.hidden = false;
+      npSourceLabel.textContent = 'LOCAL FILE';
+      const ts = MusicEngine.getTrackState();
+      npLiveDot.classList.toggle('live', ts.playing);
+      npTitle.textContent = npState.localMeta.title || ts.title || 'Audio Track';
+      npArtist.textContent = npState.localMeta.artist || 'Local File';
+      if (npState.localMeta.artUrl) {
+        npArtImg.src = npState.localMeta.artUrl;
+        npArtImg.hidden = false;
+        npArtFallback.hidden = true;
+      } else {
+        npArtImg.hidden = true;
+        npArtFallback.hidden = false;
+      }
+      npControls.hidden = false;
+      btnNpPrev.hidden = true;
+      btnNpNext.hidden = true;
+      btnNpPlayPause.textContent = ts.playing ? '||' : '>';
+      showNpCardError('');
+      if (state.artColorSync) applyArtColorsForCurrentTrack();
+      return;
+    }
+
+    if (previewActive) {
+      npState.source = 'preview';
+      npIdleBar.hidden = true;
+      npSetupBox.hidden = true;
+      npCard.hidden = false;
+      npSourceLabel.textContent = 'SPOTIFY';
+      npLiveDot.classList.toggle('live', Boolean(npState.previewTrack.isPlaying));
+      npTitle.textContent = npState.previewTrack.title || '';
+      npArtist.textContent = npState.previewTrack.artist || '';
+      if (npState.previewTrack.artUrl) {
+        npArtImg.src = npState.previewTrack.artUrl;
+        npArtImg.hidden = false;
+        npArtFallback.hidden = true;
+      } else {
+        npArtImg.hidden = true;
+        npArtFallback.hidden = false;
+      }
+      npControls.hidden = false;
+      btnNpPrev.hidden = false;
+      btnNpNext.hidden = false;
+      btnNpPlayPause.textContent = npState.previewTrack.isPlaying ? '||' : '>';
+      showNpCardError('');
+      if (state.artColorSync) applyArtColorsForCurrentTrack();
+      return;
+    }
+
+    if (spActive) {
+      npState.source = 'spotify';
+      npIdleBar.hidden = true;
+      npSetupBox.hidden = true;
+      npCard.hidden = false;
+      npSourceLabel.textContent = 'SPOTIFY';
+      npLiveDot.classList.toggle('live', npState.spotifyTrack.isPlaying);
+      npTitle.textContent = npState.spotifyTrack.title;
+      npArtist.textContent = npState.spotifyTrack.artist;
+      if (npState.spotifyTrack.artUrl) {
+        if (npArtImg.src !== npState.spotifyTrack.artUrl) {
+          npArtImg.src = npState.spotifyTrack.artUrl;
+        }
+        npArtImg.hidden = false;
+        npArtFallback.hidden = true;
+      } else {
+        npArtImg.hidden = true;
+        npArtFallback.hidden = false;
+      }
+      npControls.hidden = false;
+      btnNpPrev.hidden = false;
+      btnNpNext.hidden = false;
+      btnNpPlayPause.textContent = npState.spotifyTrack.isPlaying ? '||' : '>';
+      if (state.artColorSync) applyArtColorsForCurrentTrack();
+      return;
+    }
+
+    // Idle / Disconnected state
+    npState.source = null;
+    npCard.hidden = true;
+    if (!npSetupBox.hidden) {
+      npIdleBar.hidden = true;
+      return;
+    }
+    npIdleBar.hidden = false;
+    if (npState.spotifyConnected) {
+      npIdleLabel.textContent = '◆ SPOTIFY: IDLE';
+      btnSpotifySetup.hidden = true;
+      btnSpotifyDisconnectIdle.hidden = false;
+    } else {
+      npIdleLabel.textContent = 'SPOTIFY';
+      btnSpotifySetup.hidden = false;
+      btnSpotifyDisconnectIdle.hidden = true;
+    }
+  }
+
+  function setLocalNowPlaying(meta) {
+    if (npState.lastLocalArtUrl && npState.lastLocalArtUrl !== meta.artUrl) {
+      URL.revokeObjectURL(npState.lastLocalArtUrl);
+    }
+    npState.lastLocalArtUrl = meta.artUrl || null;
+    npState.localMeta = meta;
+    renderNowPlayingDock();
+  }
+
+  function clearLocalNowPlaying() {
+    if (npState.lastLocalArtUrl) {
+      URL.revokeObjectURL(npState.lastLocalArtUrl);
+      npState.lastLocalArtUrl = null;
+    }
+    npState.localMeta = null;
+    renderNowPlayingDock();
+  }
+
+  function updateNowPlayingProgress(now) {
+    if (npCard.hidden) return;
+    if (now - npState.lastProgressUpdate < 250) return;
+    npState.lastProgressUpdate = now;
+
+    if (npState.source === 'file') {
+      const ts = MusicEngine.getTrackState();
+      const dur = ts.duration > 0 ? ts.duration : 0;
+      const pct = dur > 0 ? Math.min(100, (ts.currentTime / dur) * 100) : 0;
+      npProgressFill.style.width = pct.toFixed(1) + '%';
+      npProgressTime.textContent = formatTime(ts.currentTime) + ' / ' + formatTime(dur);
+      btnNpPlayPause.textContent = ts.playing ? '||' : '>';
+      npLiveDot.classList.toggle('live', ts.playing);
+      return;
+    }
+
+    const tr = npState.source === 'preview' ? npState.previewTrack : npState.spotifyTrack;
+    if (!tr) return;
+    const elapsedMs = tr.isPlaying
+      ? Math.min(tr.durationMs || Infinity, tr.progressMs + Math.max(0, now - tr.fetchedAt))
+      : tr.progressMs;
+    const pct = tr.durationMs > 0 ? Math.min(100, (elapsedMs / tr.durationMs) * 100) : 0;
+    npProgressFill.style.width = pct.toFixed(1) + '%';
+    npProgressTime.textContent = formatTime(elapsedMs / 1000) + ' / ' + formatTime(tr.durationMs / 1000);
+  }
+
+  const SpotifyClient = window.Chladni.Spotify.createSpotifyClient({
+    onUpdate: function (payload) {
+      const wasConnected = npState.spotifyConnected;
+      npState.spotifyConnected = Boolean(payload.connected);
+      npState.spotifyTrack = payload.track || null;
+
+      if (npState.spotifyConnected && !npState.spotifyAutoSwitched) {
+        npState.spotifyAutoSwitched = true;
+        setPrimaryTab('driver');
+        setDriverMode('music');
+        if (!MusicEngine.getSourceType()) {
+          showMusicStatus(
+            payload.playing
+              ? '◆ SPOTIFY PLAYING — CLICK TAB OR MIC TO CAPTURE AUDIO'
+              : '◆ SPOTIFY CONNECTED — CLICK TAB OR MIC TO CAPTURE AUDIO',
+            false
+          );
+        }
+      } else if (!npState.spotifyConnected) {
+        npState.spotifyAutoSwitched = false;
+        if (wasConnected && !payload.error && musicStatus.textContent.indexOf('◆ SPOTIFY ') === 0) {
+          showMusicStatus('', false);
+        }
+      }
+
+      if (payload.error && npState.source === 'spotify') {
+        showNpCardError(payload.error.toUpperCase());
+      } else if (payload.error && !payload.connected) {
+        showNpSetupError(payload.error.toUpperCase());
+      } else {
+        showNpCardError('');
+      }
+      renderNowPlayingDock();
+      updateHUD(0);
+    }
+  });
+
+  spotifyRedirectUri.textContent = SpotifyClient.getRedirectUri();
+  spotifyLocalhostWarn.hidden = !SpotifyClient.isLocalhostWarning();
+  spotifyClientIdInput.value = SpotifyClient.getClientId();
+
+  btnSpotifySetup.addEventListener('click', function () {
+    spotifyClientIdInput.value = SpotifyClient.getClientId();
+    showNpSetupError('');
+    npIdleBar.hidden = true;
+    npSetupBox.hidden = false;
+    spotifyClientIdInput.focus();
+  });
+
+  btnSpotifyCancel.addEventListener('click', function () {
+    npSetupBox.hidden = true;
+    showNpSetupError('');
+    renderNowPlayingDock();
+  });
+
+  btnCopyRedirectUri.addEventListener('click', function () {
+    const uri = SpotifyClient.getRedirectUri();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(uri).then(function () {
+        btnCopyRedirectUri.textContent = 'COPIED';
+        setTimeout(function () { btnCopyRedirectUri.textContent = 'COPY'; }, 1400);
+      }).catch(function () {});
+    }
+  });
+
+  btnSpotifyAuth.addEventListener('click', async function () {
+    showNpSetupError('');
+    try {
+      await SpotifyClient.connect(spotifyClientIdInput.value);
+    } catch (err) {
+      showNpSetupError(((err && err.message) || 'FAILED TO START AUTHORIZATION.').toUpperCase());
+    }
+  });
+
+  btnSpotifyDisconnectIdle.addEventListener('click', function () {
+    SpotifyClient.disconnect();
+    renderNowPlayingDock();
+  });
+
+  btnNpCollapse.addEventListener('click', function () {
+    npState.collapsed = !npState.collapsed;
+    npCard.classList.toggle('is-collapsed', npState.collapsed);
+    btnNpCollapse.setAttribute('aria-expanded', npState.collapsed ? 'false' : 'true');
+    btnNpCollapse.textContent = npState.collapsed ? '+' : '_';
+  });
+
+  btnNpDisconnect.addEventListener('click', function () {
+    if (npState.source === 'file') {
+      clearLocalNowPlaying();
+    } else if (npState.source === 'preview') {
+      npState.previewTrack = null;
+      renderNowPlayingDock();
+    } else {
+      SpotifyClient.disconnect();
+      renderNowPlayingDock();
+    }
+  });
+
+  btnNpPrev.addEventListener('click', function () {
+    if (npState.source === 'spotify') SpotifyClient.prevTrack();
+  });
+  btnNpPlayPause.addEventListener('click', function () {
+    if (npState.source === 'file') {
+      MusicEngine.togglePlay();
+      syncPlayerCard();
+      renderNowPlayingDock();
+    } else if (npState.source === 'spotify') {
+      SpotifyClient.togglePlay();
+    } else if (npState.source === 'preview' && npState.previewTrack) {
+      npState.previewTrack.isPlaying = !npState.previewTrack.isPlaying;
+      npState.previewTrack.fetchedAt = performance.now();
+      renderNowPlayingDock();
+    }
+  });
+  btnNpNext.addEventListener('click', function () {
+    if (npState.source === 'spotify') SpotifyClient.nextTrack();
+  });
+
+  // Verification helper to preview the Now Playing card without a live OAuth session
+  window.Chladni._previewNowPlaying = function (track) {
+    npState.previewTrack = track
+      ? Object.assign({ fetchedAt: performance.now(), isPlaying: true, progressMs: 74000, durationMs: 222000 }, track)
+      : null;
+    renderNowPlayingDock();
+  };
+
+  SpotifyClient.init();
 
   // Wire Driver Sub-tabs
   driverFreq.addEventListener('click', function () { setDriverMode('frequency'); });
@@ -1311,10 +1765,227 @@
   fieldTogglePrev.addEventListener('click', toggleFieldOverlay);
   fieldToggleNext.addEventListener('click', toggleFieldOverlay);
 
-  function setPlateThemeUI(key, customHex) {
+  // Album Art Color Sync & Kinetic Static/Moving Color Controls
+  const ART_SYNC_KEY = 'chladni_art_color_sync';
+  const ART_MODE_KEY = 'chladni_art_color_mode';
+  try {
+    state.artColorSync = window.localStorage && window.localStorage.getItem(ART_SYNC_KEY) === '1';
+    const savedMode = window.localStorage && window.localStorage.getItem(ART_MODE_KEY);
+    if (savedMode && ART_MODE_ORDER.indexOf(savedMode) !== -1) {
+      state.artColorMode = savedMode;
+    }
+  } catch (err) {}
+
+  let savedManualColors = null;
+  let lastExtractedArtUrl = null;
+  let lastExtractedPalette = null;
+  let extractRequestId = 0;
+
+  function syncArtColorsUI() {
+    const on = Boolean(state.artColorSync);
+    const modeLabel = ART_MODE_LABELS[state.artColorMode] || 'MOTION';
+    btnNpMatchColors.setAttribute('aria-pressed', on ? 'true' : 'false');
+    npMatchLabel.textContent = on ? 'ART: ON' : 'ART COLORS: OFF';
+    btnNpArtMode.hidden = !on;
+    btnNpArtMode.textContent = modeLabel;
+    artColorsToggle.setAttribute('aria-checked', on ? 'true' : 'false');
+    artColorsToggle.textContent = on ? 'ON' : 'OFF';
+    artColorModeRow.classList.toggle('is-disabled', !on);
+    artModeReadout.textContent = modeLabel;
+    artModeDesc.textContent = ART_MODE_DESCS[state.artColorMode] || '';
+    updateSurfaceHUD();
+  }
+
+  function setArtColorModeUI(nextMode) {
+    const normalized = ART_MODE_ORDER.indexOf(nextMode) !== -1 ? nextMode : 'motion';
+    state.artColorMode = normalized;
+    try {
+      if (window.localStorage) window.localStorage.setItem(ART_MODE_KEY, normalized);
+    } catch (err) {}
+    if (!state.artColorSync) {
+      setArtColorSync(true);
+      return;
+    }
+    sim.setArtColorMode(state.artColorMode);
+    syncArtColorsUI();
+  }
+
+  function snapshotManualColors() {
+    const pt = Simulation.PLATE_THEMES[state.plateTheme] || Simulation.PLATE_THEMES.obsidian;
+    const st = Simulation.THEMES[state.theme] || Simulation.THEMES.quartz;
+    savedManualColors = {
+      plateTheme: state.plateTheme,
+      plateHex: toHexColor(pt.r, pt.g, pt.b),
+      theme: state.theme,
+      sandHex: toHexColor(st.r, st.g, st.b),
+      kineticStaticHex: state.kineticStaticHex,
+      kineticMovingHex: state.kineticMovingHex
+    };
+  }
+
+  function setKineticColorsUI(staticHex, movingHex, fromArtSync) {
+    if (typeof staticHex === 'string') {
+      state.kineticStaticHex = staticHex.toLowerCase();
+      kineticStaticColor.value = state.kineticStaticHex;
+      kineticStaticHexLabelUpdate();
+    }
+    if (typeof movingHex === 'string') {
+      state.kineticMovingHex = movingHex.toLowerCase();
+      kineticMovingColor.value = state.kineticMovingHex;
+      kineticMovingHexLabelUpdate();
+    }
+    sim.setKineticColors(state.kineticStaticHex, state.kineticMovingHex);
+    if (!fromArtSync && state.artColorSync) {
+      disableArtSyncSilent();
+    }
+    updateSurfaceHUD();
+  }
+
+  function kineticStaticHexLabelUpdate() {
+    kineticStaticHex.textContent = state.kineticStaticHex.toUpperCase();
+  }
+
+  function kineticMovingHexLabelUpdate() {
+    kineticMovingHex.textContent = state.kineticMovingHex.toUpperCase();
+  }
+
+  function applyCustomSandUI(hex, fromArtSync) {
+    state.theme = 'custom';
+    sim.setCustomSandColor(hex);
+    customSandColor.value = hex;
+    themeName.textContent = hex.toUpperCase();
+    kineticColorsGroup.hidden = true;
+    swatchButtons.forEach(function (b) {
+      b.classList.remove('active');
+    });
+    if (!fromArtSync && state.artColorSync) {
+      disableArtSyncSilent();
+    }
+    updateSurfaceHUD();
+  }
+
+  function applyPalette(palette) {
+    if (!palette) return;
+    sim.setArtPalette(palette);
+    sim.setArtColorMode(state.artColorMode);
+    setPlateThemeUI('custom', palette.plateHex, true);
+    if (state.theme === 'kinetic') {
+      setKineticColorsUI(palette.deepHex || palette.plateHex, palette.sandHex, true);
+    } else {
+      applyCustomSandUI(palette.sandHex, true);
+    }
+    syncArtColorsUI();
+  }
+
+  function getActiveArtUrl() {
+    if (npState.source === 'file' && npState.localMeta && npState.localMeta.artUrl) {
+      return npState.localMeta.artUrl;
+    }
+    if (npState.source === 'preview' && npState.previewTrack && npState.previewTrack.artUrl) {
+      return npState.previewTrack.artUrl;
+    }
+    if (npState.spotifyTrack && npState.spotifyTrack.artUrl) {
+      return npState.spotifyTrack.artUrl;
+    }
+    return null;
+  }
+
+  function applyArtColorsForCurrentTrack() {
+    if (!state.artColorSync) return;
+    const url = getActiveArtUrl();
+    if (!url) return;
+    if (url === lastExtractedArtUrl && lastExtractedPalette) {
+      applyPalette(lastExtractedPalette);
+      return;
+    }
+    const reqId = ++extractRequestId;
+    window.Chladni.Spotify.extractColorsFromImageUrl(url)
+      .then(function (palette) {
+        if (reqId !== extractRequestId || !state.artColorSync) return;
+        lastExtractedArtUrl = url;
+        lastExtractedPalette = palette;
+        applyPalette(palette);
+        showNpCardError('');
+      })
+      .catch(function (err) {
+        if (reqId !== extractRequestId || !state.artColorSync) return;
+        showNpCardError(((err && err.message) || 'COULD NOT EXTRACT COVER COLORS.').toUpperCase());
+      });
+  }
+
+  function disableArtSyncSilent() {
+    state.artColorSync = false;
+    extractRequestId++;
+    sim.setArtColorMode('off');
+    sim.setArtPalette(null);
+    try {
+      if (window.localStorage) window.localStorage.setItem(ART_SYNC_KEY, '0');
+    } catch (err) {}
+    syncArtColorsUI();
+  }
+
+  function setArtColorSync(nextOn) {
+    const flag = Boolean(nextOn);
+    if (flag === state.artColorSync) return;
+    if (flag) {
+      snapshotManualColors();
+      state.artColorSync = true;
+      try {
+        if (window.localStorage) window.localStorage.setItem(ART_SYNC_KEY, '1');
+      } catch (err) {}
+      syncArtColorsUI();
+      applyArtColorsForCurrentTrack();
+    } else {
+      disableArtSyncSilent();
+      if (savedManualColors) {
+        const snap = savedManualColors;
+        savedManualColors = null;
+        setPlateThemeUI(snap.plateTheme, snap.plateTheme === 'custom' ? snap.plateHex : undefined, true);
+        if (snap.theme === 'custom') {
+          applyCustomSandUI(snap.sandHex, true);
+        } else {
+          state.theme = snap.theme;
+          sim.setTheme(snap.theme);
+          const t = Simulation.THEMES[snap.theme];
+          themeName.textContent = t ? t.name.toUpperCase() : snap.theme.toUpperCase();
+          if (t) customSandColor.value = toHexColor(t.r, t.g, t.b);
+          kineticColorsGroup.hidden = snap.theme !== 'kinetic';
+          swatchButtons.forEach(function (b) {
+            b.classList.toggle('active', b.dataset.theme === snap.theme);
+          });
+        }
+        setKineticColorsUI(snap.kineticStaticHex, snap.kineticMovingHex, true);
+        updateSurfaceHUD();
+      }
+    }
+  }
+
+  btnNpMatchColors.addEventListener('click', function () { setArtColorSync(!state.artColorSync); });
+  btnNpArtMode.addEventListener('click', function () {
+    setArtColorModeUI(cycleList(ART_MODE_ORDER, state.artColorMode, 1));
+  });
+  artColorsToggle.addEventListener('click', function () { setArtColorSync(!state.artColorSync); });
+  artColorsPrev.addEventListener('click', function () { setArtColorSync(!state.artColorSync); });
+  artColorsNext.addEventListener('click', function () { setArtColorSync(!state.artColorSync); });
+  artModePrev.addEventListener('click', function () {
+    setArtColorModeUI(cycleList(ART_MODE_ORDER, state.artColorMode, -1));
+  });
+  artModeNext.addEventListener('click', function () {
+    setArtColorModeUI(cycleList(ART_MODE_ORDER, state.artColorMode, 1));
+  });
+
+  kineticStaticColor.addEventListener('input', function () {
+    setKineticColorsUI(kineticStaticColor.value, null, false);
+  });
+  kineticMovingColor.addEventListener('input', function () {
+    setKineticColorsUI(null, kineticMovingColor.value, false);
+  });
+
+  function setPlateThemeUI(key, customHex, fromArtSync) {
     state.plateTheme = key;
     if (key === 'custom' && customHex) {
       sim.setCustomPlateColor(customHex);
+      customPlateColor.value = customHex;
       plateThemeName.textContent = customHex.toUpperCase();
     } else {
       sim.setPlateTheme(key);
@@ -1325,17 +1996,20 @@
     plateSwatchButtons.forEach(function (b) {
       b.classList.toggle('active', b.dataset.plateTheme === key);
     });
+    if (!fromArtSync && state.artColorSync) {
+      disableArtSyncSilent();
+    }
     updateSurfaceHUD();
   }
 
   plateSwatchButtons.forEach(function (btn) {
     btn.addEventListener('click', function () {
-      setPlateThemeUI(btn.dataset.plateTheme);
+      setPlateThemeUI(btn.dataset.plateTheme, undefined, false);
     });
   });
 
   customPlateColor.addEventListener('input', function () {
-    setPlateThemeUI('custom', customPlateColor.value);
+    setPlateThemeUI('custom', customPlateColor.value, false);
   });
 
   swatchButtons.forEach(function (btn) {
@@ -1346,18 +2020,28 @@
       sim.setTheme(key);
       const t = Simulation.THEMES[key];
       themeName.textContent = t ? t.name.toUpperCase() : key.toUpperCase();
-      if (t) {
+      if (t && key !== 'kinetic') {
         customSandColor.value = toHexColor(t.r, t.g, t.b);
+      } else if (key === 'kinetic') {
+        customSandColor.value = state.kineticMovingHex;
       }
+      kineticColorsGroup.hidden = key !== 'kinetic';
       swatchButtons.forEach(function (b) {
         b.classList.toggle('active', b.dataset.theme === key);
       });
 
       if (key === 'kinetic' && prevTheme !== 'kinetic') {
-        state.prevPlateTheme = state.plateTheme;
-        setPlateThemeUI('black');
-      } else if (prevTheme === 'kinetic' && key !== 'kinetic' && state.plateTheme === 'black') {
-        setPlateThemeUI(state.prevPlateTheme || 'obsidian');
+        if (state.artColorSync && lastExtractedPalette) {
+          applyPalette(lastExtractedPalette);
+        } else {
+          state.prevPlateTheme = state.plateTheme;
+          setPlateThemeUI('black', undefined, true);
+        }
+      } else if (prevTheme === 'kinetic' && key !== 'kinetic' && state.plateTheme === 'black' && !state.artColorSync) {
+        setPlateThemeUI(state.prevPlateTheme || 'obsidian', undefined, true);
+      }
+      if (key !== 'kinetic' && state.artColorSync) {
+        disableArtSyncSilent();
       }
       updateSurfaceHUD();
     });
@@ -1366,16 +2050,10 @@
   customSandColor.addEventListener('input', function () {
     const hex = customSandColor.value;
     const prevTheme = state.theme;
-    state.theme = 'custom';
-    sim.setCustomSandColor(hex);
-    themeName.textContent = hex.toUpperCase();
-    swatchButtons.forEach(function (b) {
-      b.classList.remove('active');
-    });
+    applyCustomSandUI(hex, false);
     if (prevTheme === 'kinetic' && state.plateTheme === 'black') {
-      setPlateThemeUI(state.prevPlateTheme || 'obsidian');
+      setPlateThemeUI(state.prevPlateTheme || 'obsidian', undefined, true);
     }
-    updateSurfaceHUD();
   });
 
   // Stage actions wiring
@@ -1835,6 +2513,10 @@
   sim.setTheme(state.theme);
   sim.setShowField(state.showField);
   sim.setSandPhysics(state.sandPhysics);
+  sim.setKineticColors(state.kineticStaticHex, state.kineticMovingHex);
+  kineticStaticHexLabelUpdate();
+  kineticMovingHexLabelUpdate();
+  syncArtColorsUI();
   setViewMode(state.viewMode);
   updateSurfaceHUD();
   rebuildField();
@@ -1863,6 +2545,8 @@
       lastRecLabelTime = now;
       recLabel.textContent = formatTime(recorder.getElapsedSec());
     }
+
+    updateNowPlayingProgress(now);
 
     requestAnimationFrame(tick);
   }

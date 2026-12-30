@@ -8,13 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <script defer src="js/physics.js"></script>
-  <script defer src="js/audio.js"></script>
-  <script defer src="js/music.js"></script>
-  <script defer src="js/simulation.js"></script>
-  <script defer src="js/recorder.js"></script>
-  <script defer src="js/app.js"></script>
+  <link rel="stylesheet" href="styles.css?v=4" />
+  <script defer src="js/physics.js?v=2"></script>
+  <script defer src="js/audio.js?v=2"></script>
+  <script defer src="js/music.js?v=2"></script>
+  <script defer src="js/simulation.js?v=4"></script>
+  <script defer src="js/recorder.js?v=2"></script>
+  <script defer src="js/spotify.js?v=4"></script>
+  <script defer src="js/app.js?v=4"></script>
 </head>
 <body>
   <!-- Full-window audio drag-and-drop overlay -->
@@ -412,6 +413,40 @@
 
           <div class="term-blank"></div>
 
+          <div class="term-row">
+            <span class="row-label">ALBUM ART COLORS</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <div class="row-stepper">
+              <button type="button" class="step-btn" id="artColorsPrev" aria-label="Disable album art color sync">&lt;</button>
+              <button type="button" class="step-val-btn" id="artColorsToggle" role="switch" aria-checked="false">OFF</button>
+              <button type="button" class="step-btn" id="artColorsNext" aria-label="Enable album art color sync">&gt;</button>
+            </div>
+          </div>
+
+          <div class="term-subrow is-disabled" id="artColorModeRow">
+            <div class="term-row">
+              <span class="row-label">ART COLOR MODE</span>
+              <span class="row-dots" aria-hidden="true"></span>
+              <div class="row-stepper">
+                <button type="button" class="step-btn" id="artModePrev" aria-label="Previous album art color mode">&lt;</button>
+                <span class="step-val" id="artModeReadout">MOTION</span>
+                <button type="button" class="step-btn" id="artModeNext" aria-label="Next album art color mode">&gt;</button>
+              </div>
+            </div>
+            <div class="art-palette-bar" id="artPaletteBar">
+              <span class="art-palette-swatches" aria-hidden="true">
+                <span class="inline-swatch" id="artSw0" style="background: #0c1018;"></span>
+                <span class="inline-swatch" id="artSw1" style="background: #191e27;"></span>
+                <span class="inline-swatch" id="artSw2" style="background: #5484a8;"></span>
+                <span class="inline-swatch" id="artSw3" style="background: #7cd4e0;"></span>
+                <span class="inline-swatch" id="artSw4" style="background: #f2e5cc;"></span>
+              </span>
+              <span class="art-mode-desc" id="artModeDesc">4-STOP VELOCITY RAMP + PLATE WASH</span>
+            </div>
+          </div>
+
+          <div class="term-blank"></div>
+
           <div id="plateColorGroup">
             <div class="term-section-line">
               <span>PLATE COLOR</span>
@@ -501,11 +536,30 @@
               </button>
               <button type="button" class="swatch-btn swatch-btn-wide" data-theme="kinetic" title="Kinetic — black sand on black plate, glows electric cyan when moving">
                 <span class="swatch-main">
-                  <span class="swatch-sq swatch-sq-kinetic"></span>
+                  <span class="swatch-sq swatch-sq-kinetic" id="kineticSwatchSq"></span>
                   <span>KINETIC</span>
                 </span>
                 <span class="swatch-hint">[GLOW]</span>
               </button>
+            </div>
+
+            <div id="kineticColorsGroup" class="term-subrow kinetic-colors-group" hidden>
+              <div class="term-row">
+                <span class="row-label">STATIC COLOR</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <span class="kinetic-color-ctrl">
+                  <span id="kineticStaticHex">#040507</span>
+                  <input type="color" class="color-picker-sq" id="kineticStaticColor" value="#040507" title="Kinetic resting sand color" aria-label="Kinetic static color" />
+                </span>
+              </div>
+              <div class="term-row">
+                <span class="row-label">MOVING COLOR</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <span class="kinetic-color-ctrl">
+                  <span id="kineticMovingHex">#38E8FF</span>
+                  <input type="color" class="color-picker-sq" id="kineticMovingColor" value="#38e8ff" title="Kinetic moving glow color" aria-label="Kinetic moving color" />
+                </span>
+              </div>
             </div>
           </div>
         </section>
@@ -519,6 +573,96 @@
           <div class="preset-grid" id="presetGrid" role="group" aria-label="Chladni pattern presets"></div>
         </section>
       </div>
+
+      <!-- Bottom-Left Now Playing / Spotify Dock -->
+      <section class="np-dock" id="npDock" aria-label="Now playing">
+        <!-- Compact Connect / Idle Strip -->
+        <div class="term-row np-idle-bar" id="npIdleBar">
+          <span class="row-label" id="npIdleLabel">SPOTIFY</span>
+          <span class="row-dots" aria-hidden="true"></span>
+          <button type="button" class="row-action-btn np-idle-btn" id="btnSpotifySetup">CONNECT</button>
+          <button type="button" class="row-action-btn np-idle-btn" id="btnSpotifyDisconnectIdle" hidden>DISCONNECT</button>
+        </div>
+
+        <!-- Inline PKCE Setup Box -->
+        <div class="np-setup-box" id="npSetupBox" hidden>
+          <div class="np-setup-head">
+            <span>CONNECT SPOTIFY (PKCE)</span>
+            <button type="button" class="term-btn-inline" id="btnSpotifyCancel" aria-label="Close Spotify setup">X</button>
+          </div>
+          <div class="np-setup-form">
+            <input type="text" class="term-input" id="spotifyClientIdInput" placeholder="SPOTIFY CLIENT ID" autocomplete="off" spellcheck="false" aria-label="Spotify Client ID" />
+            <button type="button" class="term-btn np-auth-btn" id="btnSpotifyAuth">AUTHORIZE</button>
+          </div>
+          <div class="np-setup-uri">
+            <span class="np-uri-label">REDIRECT:</span>
+            <span class="np-uri-val" id="spotifyRedirectUri"></span>
+            <button type="button" class="term-btn-inline" id="btnCopyRedirectUri">COPY</button>
+          </div>
+          <div class="np-setup-note" id="spotifyLocalhostWarn" hidden>SPOTIFY BLOCKS LOCALHOST — USE 127.0.0.1 OR GITHUB PAGES.</div>
+          <div class="np-setup-error" id="spotifySetupError" hidden></div>
+        </div>
+
+        <!-- Active Now Playing Card (Spotify or Local Audio File) -->
+        <div class="np-card" id="npCard" hidden>
+          <div class="np-card-head">
+            <div class="np-card-source">
+              <span class="status-diamond live" id="npLiveDot" aria-hidden="true">◆</span>
+              <span id="npSourceLabel">SPOTIFY</span>
+            </div>
+            <div class="np-card-actions">
+              <button type="button" class="term-btn-inline" id="btnNpCollapse" title="Collapse / expand card" aria-expanded="true">_</button>
+              <button type="button" class="term-btn-inline" id="btnNpDisconnect" title="Disconnect / hide card">X</button>
+            </div>
+          </div>
+
+          <div class="np-card-body" id="npCardBody">
+            <div class="np-art-wrap" id="npArtWrap">
+              <img id="npArtImg" alt="Album cover" hidden />
+              <pre class="np-art-fallback" id="npArtFallback" aria-hidden="true">00000000000
+0         0
+0  00000  0
+0  0   0  0
+0  00000  0
+0         0
+00000000000</pre>
+            </div>
+
+            <div class="np-meta">
+              <div class="np-title" id="npTitle">Track Title</div>
+              <div class="np-artist" id="npArtist">Artist</div>
+            </div>
+
+            <div class="np-progress-row">
+              <div class="np-progress-track">
+                <div class="np-progress-fill" id="npProgressFill"></div>
+              </div>
+              <span class="np-progress-time" id="npProgressTime">0:00 / 0:00</span>
+            </div>
+
+            <div class="np-controls" id="npControls">
+              <button type="button" class="term-btn-inline np-ctrl-btn" id="btnNpPrev" aria-label="Previous track">&lt;&lt;</button>
+              <button type="button" class="term-btn-inline np-ctrl-btn" id="btnNpPlayPause" aria-label="Play or pause">||</button>
+              <button type="button" class="term-btn-inline np-ctrl-btn" id="btnNpNext" aria-label="Next track">&gt;&gt;</button>
+            </div>
+
+            <div class="np-match-row">
+              <button type="button" class="term-btn np-match-btn" id="btnNpMatchColors" aria-pressed="false" title="Match plate and sand colors to album art">
+                <span class="np-match-swatches" aria-hidden="true">
+                  <span class="inline-swatch" id="npMatchSw0" style="background: #191e27;"></span>
+                  <span class="inline-swatch" id="npMatchSw1" style="background: #5484a8;"></span>
+                  <span class="inline-swatch" id="npMatchSw2" style="background: #7cd4e0;"></span>
+                  <span class="inline-swatch" id="npMatchSw3" style="background: #f2e5cc;"></span>
+                </span>
+                <span id="npMatchLabel">ART COLORS: OFF</span>
+              </button>
+              <button type="button" class="term-btn np-mode-cycle-btn" id="btnNpArtMode" title="Cycle album art color mode" hidden>MOTION</button>
+            </div>
+
+            <div class="np-card-error" id="npCardError" hidden></div>
+          </div>
+        </div>
+      </section>
     </aside>
 
     <!-- Right Interactive Plate Stage -->
