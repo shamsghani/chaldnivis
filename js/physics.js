@@ -6,9 +6,9 @@
   const FREQ_MAX = 2400;
   const TWO_PI = Math.PI * 2;
 
-  // 64-point midpoint quadrature for Bessel function J_m(x)
-  // Avoids factorial overflow and alternating-series cancellation across m in [0..10], x in [0..40].
-  const BESSEL_STEPS = 64;
+  // 128-point midpoint quadrature for Bessel function J_m(x)
+  // Avoids factorial overflow and alternating-series cancellation across m in [0..10], x in [0..100] (including scaled plates).
+  const BESSEL_STEPS = 128;
   const BESSEL_DT = Math.PI / BESSEL_STEPS;
   const BESSEL_SIN = new Float64Array(BESSEL_STEPS);
   const BESSEL_TAU = new Float64Array(BESSEL_STEPS);
@@ -181,7 +181,7 @@
   const cosV1 = new Float32Array(GRID_SIZE);
   const cosV2 = new Float32Array(GRID_SIZE);
 
-  function addSquareMode(signedGrid, m, n, mix, weight) {
+  function addSquareMode(signedGrid, m, n, mix, weight, scale) {
     let a = 1;
     let b = mix;
     // Guard degenerate m === n with opposing sign so field never vanishes identically
@@ -190,13 +190,14 @@
       b = 1;
     }
 
+    const s = (typeof scale === 'number' && scale > 0) ? Math.max(0.4, Math.min(3.0, scale)) : 1;
     const nPi = n * Math.PI;
     const mPi = m * Math.PI;
     const invMax = 1 / (GRID_SIZE - 1);
 
     for (let i = 0; i < GRID_SIZE; i++) {
-      // Map normalized x, y in [-1, 1] -> u, v in [0, 1]
-      const u = i * invMax;
+      // Map normalized x, y in [-1, 1] -> centered scaled coordinate u in [0, 1] (at s=1 identical to [0..1])
+      const u = s === 1 ? i * invMax : 0.5 + (i * invMax - 0.5) * s;
       cosU1[i] = Math.cos(nPi * u);
       cosU2[i] = Math.cos(mPi * u);
       cosV1[i] = Math.cos(mPi * u);
@@ -213,8 +214,9 @@
     }
   }
 
-  function addCircleMode(signedGrid, m, n, phaseRad, weight) {
-    const k = Math.PI * (n + m * 0.5 + 0.15);
+  function addCircleMode(signedGrid, m, n, phaseRad, weight, scale) {
+    const s = (typeof scale === 'number' && scale > 0) ? Math.max(0.4, Math.min(3.0, scale)) : 1;
+    const k = Math.PI * (n + m * 0.5 + 0.15) * s;
     const invLut = 1 / (GRID_SIZE - 1);
     for (let i = 0; i < GRID_SIZE; i++) {
       const r = i * invLut;
@@ -245,6 +247,7 @@
   function computeField(params, outField) {
     const shape = params.shape === 'circle' ? 'circle' : 'square';
     const driverMode = params.driverMode === 'mode' ? 'mode' : 'frequency';
+    const scale = (typeof params.scale === 'number' && params.scale > 0) ? params.scale : 1;
     const signedGrid = outField.signedGrid;
     const ampGrid = outField.ampGrid;
     const gradXGrid = outField.gradXGrid;
@@ -290,9 +293,9 @@
         activeModes.push({ mode: entry.mode, weight: entry.weight });
         if (shape === 'circle') {
           const rotRad = ((params.rotation || 0) * Math.PI) / 180;
-          addCircleMode(signedGrid, entry.mode.m, entry.mode.n, rotRad, w);
+          addCircleMode(signedGrid, entry.mode.m, entry.mode.n, rotRad, w, scale);
         } else {
-          addSquareMode(signedGrid, entry.mode.m, entry.mode.n, entry.mode.mix, w);
+          addSquareMode(signedGrid, entry.mode.m, entry.mode.n, entry.mode.mix, w, scale);
         }
       }
     } else {
@@ -302,9 +305,9 @@
       const rotRad = ((params.rotation || 0) * Math.PI) / 180;
 
       if (shape === 'circle') {
-        addCircleMode(signedGrid, m, n, rotRad, 1);
+        addCircleMode(signedGrid, m, n, rotRad, 1, scale);
       } else {
-        addSquareMode(signedGrid, m, n, mix, 1);
+        addSquareMode(signedGrid, m, n, mix, 1, scale);
       }
 
       effectiveFreq = nominalFrequency(shape, m, n, mix);
@@ -373,15 +376,16 @@
     };
   }
 
-  function computeSingleModeGrid(shape, mode, rotationDeg, outSignedGrid) {
+  function computeSingleModeGrid(shape, mode, rotationDeg, outSignedGrid, scale) {
     const normalizedShape = shape === 'circle' ? 'circle' : 'square';
+    const s = (typeof scale === 'number' && scale > 0) ? scale : 1;
     outSignedGrid.fill(0);
     if (normalizedShape === 'circle') {
       const rotRad = ((rotationDeg || 0) * Math.PI) / 180;
-      addCircleMode(outSignedGrid, mode.m, mode.n, rotRad, 1);
+      addCircleMode(outSignedGrid, mode.m, mode.n, rotRad, 1, s);
     } else {
       const mix = typeof mode.mix === 'number' ? mode.mix : 1;
-      addSquareMode(outSignedGrid, mode.m, mode.n, mix, 1);
+      addSquareMode(outSignedGrid, mode.m, mode.n, mix, 1, s);
     }
 
     // Normalize inside plate to [-1, 1]

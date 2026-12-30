@@ -38,14 +38,44 @@
   const stageFrame = document.querySelector('.stage-frame');
   const dropOverlay = document.getElementById('dropOverlay');
 
-  // Primary Terminal Tabs
-  const primaryTabBtns = Array.prototype.slice.call(document.querySelectorAll('.term-tab'));
-  const tabPanes = {
-    driver: document.getElementById('tabDriver'),
-    physics: document.getElementById('tabPhysics'),
-    surface: document.getElementById('tabSurface'),
-    presets: document.getElementById('tabPresets')
+  // Unified Collapsible Sections & Filter
+  const settingsFilter = document.getElementById('settingsFilter');
+  const btnClearFilter = document.getElementById('btnClearFilter');
+  const filterEmpty = document.getElementById('filterEmpty');
+  const audioToneBlock = document.getElementById('audioToneBlock');
+  const driverSectionTitle = document.getElementById('driverSectionTitle');
+  const sectionEls = {
+    driver: document.getElementById('secDriver'),
+    physics: document.getElementById('secPhysics'),
+    surface: document.getElementById('secSurface'),
+    presets: document.getElementById('secPresets')
   };
+  const sectionBodies = {
+    driver: document.getElementById('bodyDriver'),
+    physics: document.getElementById('bodyPhysics'),
+    surface: document.getElementById('bodySurface'),
+    presets: document.getElementById('bodyPresets')
+  };
+  const sectionCarets = {
+    driver: document.getElementById('caretDriver'),
+    physics: document.getElementById('caretPhysics'),
+    surface: document.getElementById('caretSurface'),
+    presets: document.getElementById('caretPresets')
+  };
+  const sectionSummaries = {
+    driver: document.getElementById('summaryDriver'),
+    physics: document.getElementById('summaryPhysics'),
+    surface: document.getElementById('summarySurface'),
+    presets: document.getElementById('summaryPresets')
+  };
+  const sectionToggleBtns = Array.prototype.slice.call(document.querySelectorAll('[data-section-toggle]'));
+  const settingItems = Array.prototype.slice.call(document.querySelectorAll('.setting-item'));
+
+  // Plate Scale Controls
+  const scaleSlider = document.getElementById('scaleSlider');
+  const scaleReadout = document.getElementById('scaleReadout');
+  const scalePrev = document.getElementById('scalePrev');
+  const scaleNext = document.getElementById('scaleNext');
 
   // Driver Sub-tabs
   const driverFreq = document.getElementById('driverFreq');
@@ -210,9 +240,11 @@
   // Now Playing / Spotify Dock
   const npIdleBar = document.getElementById('npIdleBar');
   const npIdleLabel = document.getElementById('npIdleLabel');
+  const btnSpotifyEditId = document.getElementById('btnSpotifyEditId');
   const btnSpotifySetup = document.getElementById('btnSpotifySetup');
   const btnSpotifyDisconnectIdle = document.getElementById('btnSpotifyDisconnectIdle');
   const npSetupBox = document.getElementById('npSetupBox');
+  const btnSpotifyClearId = document.getElementById('btnSpotifyClearId');
   const btnSpotifyCancel = document.getElementById('btnSpotifyCancel');
   const spotifyClientIdInput = document.getElementById('spotifyClientIdInput');
   const btnSpotifyAuth = document.getElementById('btnSpotifyAuth');
@@ -284,6 +316,7 @@
     mix: 1,
     rotation: 0,
     drive: 1.2,
+    plateScale: 1.0,
     density: 24000,
     sandPhysics: 'collisions', // 'collisions' | 'even' | 'classic'
     theme: 'quartz',
@@ -337,23 +370,29 @@
     lastSweepFreq: -1,
     rawModeGrids: null,
     rawModeShape: null,
+    rawModeScale: 1.0,
     lastHudTime: 0,
     seeking: false,
     dragDepth: 0
   };
 
   function ensureRawModeGrids(shapeKey) {
-    if (musicState.rawModeGrids && musicState.rawModeShape === shapeKey) {
+    if (
+      musicState.rawModeGrids &&
+      musicState.rawModeShape === shapeKey &&
+      Math.abs(musicState.rawModeScale - state.plateScale) < 1e-4
+    ) {
       return musicState.rawModeGrids;
     }
     const modes = Physics.getModes(shapeKey);
     const grids = new Array(modes.length);
     for (let i = 0; i < modes.length; i++) {
       grids[i] = new Float32Array(GRID_CELLS);
-      Physics.computeSingleModeGrid(shapeKey, modes[i], state.rotation, grids[i]);
+      Physics.computeSingleModeGrid(shapeKey, modes[i], state.rotation, grids[i], state.plateScale);
     }
     musicState.rawModeGrids = grids;
     musicState.rawModeShape = shapeKey;
+    musicState.rawModeScale = state.plateScale;
     return grids;
   }
 
@@ -465,7 +504,10 @@
       ' // ' +
       state.shape.toUpperCase() +
       ' // ' +
+      state.plateScale.toFixed(2) +
+      '× // ' +
       PHYSICS_LABELS[state.sandPhysics];
+    updateSectionSummaries();
   }
 
   // Monochrome WALLHACK Terminal Spectrum Renderer
@@ -631,6 +673,7 @@
     const nearest = Physics.findNearestMode(state.shape === 'circle' ? 'circle' : 'square', state.freq);
     nearestModeLabel.textContent =
       'NEAREST: ' + Physics.formatModeLabel(state.shape === 'circle' ? 'circle' : 'square', nearest.m, nearest.n, nearest.mix);
+    updateSectionSummaries();
   }
 
   function syncAudioEngine() {
@@ -725,15 +768,15 @@
     musicState.morphDuration = 0.42;
     musicState.beatCount = 0;
     musicState.snareFlipGate = 0;
-    Physics.computeSingleModeGrid(shapeKey, initialMode, state.rotation, musicState.gridA);
+    Physics.computeSingleModeGrid(shapeKey, initialMode, state.rotation, musicState.gridA, state.plateScale);
     musicState.gridB.set(musicState.gridA);
 
     musicState.bandModes[0] = pickModeFromBand(0, null);
     musicState.bandModes[1] = pickModeFromBand(1, null);
     musicState.bandModes[2] = pickModeFromBand(2, null);
-    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[0], state.rotation, musicState.gridBass);
-    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[1], state.rotation, musicState.gridMid);
-    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[2], state.rotation, musicState.gridHigh);
+    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[0], state.rotation, musicState.gridBass, state.plateScale);
+    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[1], state.rotation, musicState.gridMid, state.plateScale);
+    Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[2], state.rotation, musicState.gridHigh, state.plateScale);
     musicState.bandBeatCount = 0;
     musicState.bandSwapSlot = 0;
 
@@ -754,7 +797,8 @@
         m: state.m,
         n: state.n,
         mix: state.mix,
-        rotation: state.rotation
+        rotation: state.rotation,
+        scale: state.plateScale
       },
       field
     );
@@ -878,22 +922,181 @@
     }
   }
 
-  function setPrimaryTab(tabKey) {
-    primaryTabBtns.forEach(function (btn) {
-      const active = btn.dataset.tab === tabKey;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    Object.keys(tabPanes).forEach(function (k) {
-      tabPanes[k].hidden = k !== tabKey;
+  const SECTIONS_STORAGE_KEY = 'chladni_sections_v1';
+  const sectionState = { driver: true, physics: true, surface: true, presets: false };
+  try {
+    const rawSec = window.localStorage && window.localStorage.getItem(SECTIONS_STORAGE_KEY);
+    if (rawSec) {
+      const parsed = JSON.parse(rawSec);
+      if (parsed && typeof parsed === 'object') {
+        ['driver', 'physics', 'surface', 'presets'].forEach(function (k) {
+          if (typeof parsed[k] === 'boolean') sectionState[k] = parsed[k];
+        });
+      }
+    }
+  } catch (err) {}
+
+  function saveSectionState() {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(SECTIONS_STORAGE_KEY, JSON.stringify(sectionState));
+      }
+    } catch (err) {}
+  }
+
+  function applySectionState() {
+    ['driver', 'physics', 'surface', 'presets'].forEach(function (k) {
+      const open = Boolean(sectionState[k]);
+      const sec = sectionEls[k];
+      const body = sectionBodies[k];
+      const caret = sectionCarets[k];
+      if (!sec || !body) return;
+      sec.hidden = false;
+      sec.classList.toggle('is-open', open);
+      body.hidden = !open;
+      if (caret) caret.textContent = open ? '[-]' : '[+]';
+      const btn = sec.querySelector('.section-toggle');
+      if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
   }
 
-  primaryTabBtns.forEach(function (btn) {
+  function updateSectionSummaries() {
+    if (!sectionSummaries.driver) return;
+    if (driverSectionTitle) {
+      driverSectionTitle.textContent =
+        state.driverMode === 'music'
+          ? '01 // MUSIC'
+          : state.driverMode === 'mode'
+            ? '01 // MODES'
+            : '01 // FREQUENCY';
+    }
+    if (state.driverMode === 'music') {
+      const src = MusicEngine.getSourceType();
+      sectionSummaries.driver.textContent = src ? src.toUpperCase() : STYLE_LABELS[state.musicStyle] || 'IDLE';
+    } else if (state.driverMode === 'mode') {
+      sectionSummaries.driver.textContent = Physics.formatModeLabel(
+        state.shape === 'circle' ? 'circle' : 'square',
+        state.m,
+        state.n,
+        state.mix
+      );
+    } else {
+      sectionSummaries.driver.textContent = Math.round(state.freq) + ' HZ';
+    }
+
+    if (sectionSummaries.physics) {
+      sectionSummaries.physics.textContent =
+        state.plateScale.toFixed(2) + '× · ' + Math.round(state.density / 1000) + 'K';
+    }
+    if (sectionSummaries.surface) {
+      const artOn = Boolean(state.artColorSync && typeof lastExtractedPalette !== 'undefined' && lastExtractedPalette);
+      const colLabel = artOn
+        ? 'ART: ' + (ART_MODE_LABELS[state.artColorMode] || 'MOTION')
+        : plateThemeName.textContent;
+      sectionSummaries.surface.textContent = state.viewMode.toUpperCase() + ' · ' + colLabel;
+    }
+    if (sectionSummaries.presets) {
+      sectionSummaries.presets.textContent = state.activePresetId ? state.activePresetId.toUpperCase() : 'CUSTOM';
+    }
+  }
+
+  function openSection(key, scrollIntoView) {
+    if (!(key in sectionState)) return;
+    sectionState[key] = true;
+    saveSectionState();
+    applySectionState();
+    if (scrollIntoView && sectionEls[key] && typeof sectionEls[key].scrollIntoView === 'function') {
+      sectionEls[key].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function toggleSection(key) {
+    if (!(key in sectionState)) return;
+    sectionState[key] = !sectionState[key];
+    saveSectionState();
+    applySectionState();
+  }
+
+  // Backward-compatible wrapper for existing call sites (handleAudioFile, SpotifyClient)
+  function setPrimaryTab(tabKey) {
+    openSection(tabKey, true);
+  }
+
+  sectionToggleBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
-      setPrimaryTab(btn.dataset.tab);
+      if (settingsFilter && settingsFilter.value.trim()) return;
+      toggleSection(btn.dataset.sectionToggle);
     });
   });
+
+  function applySettingsFilter() {
+    if (!settingsFilter) return;
+    const raw = settingsFilter.value || '';
+    const q = raw.trim().toLowerCase();
+    btnClearFilter.hidden = !raw;
+
+    if (!q) {
+      settingItems.forEach(function (el) { el.hidden = false; });
+      if (filterEmpty) filterEmpty.hidden = true;
+      // Restore active driver pane visibility
+      freqControls.hidden = state.driverMode !== 'frequency';
+      modeControls.hidden = state.driverMode !== 'mode';
+      musicControls.hidden = state.driverMode !== 'music';
+      if (audioToneBlock) audioToneBlock.hidden = state.driverMode === 'music';
+      applySectionState();
+      return;
+    }
+
+    const terms = q.split(/\s+/);
+    let totalMatches = 0;
+
+    // Expose all driver panes while searching so hidden settings stay discoverable
+    freqControls.hidden = false;
+    modeControls.hidden = false;
+    musicControls.hidden = false;
+    if (audioToneBlock) audioToneBlock.hidden = false;
+
+    ['driver', 'physics', 'surface', 'presets'].forEach(function (k) {
+      const sec = sectionEls[k];
+      const body = sectionBodies[k];
+      const caret = sectionCarets[k];
+      if (!sec || !body) return;
+      const items = Array.prototype.slice.call(sec.querySelectorAll('.setting-item'));
+      let secMatches = 0;
+      items.forEach(function (item) {
+        const hay = ((item.getAttribute('data-search') || '') + ' ' + (item.textContent || '')).toLowerCase();
+        const hit = terms.every(function (t) { return hay.indexOf(t) !== -1; });
+        item.hidden = !hit;
+        if (hit) secMatches++;
+      });
+      sec.hidden = secMatches === 0;
+      body.hidden = secMatches === 0;
+      if (caret) caret.textContent = secMatches > 0 ? '[-]' : '[+]';
+      totalMatches += secMatches;
+    });
+
+    if (filterEmpty) filterEmpty.hidden = totalMatches > 0;
+  }
+
+  if (settingsFilter) {
+    settingsFilter.addEventListener('input', applySettingsFilter);
+    settingsFilter.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && settingsFilter.value) {
+        ev.preventDefault();
+        settingsFilter.value = '';
+        applySettingsFilter();
+      }
+    });
+  }
+  if (btnClearFilter) {
+    btnClearFilter.addEventListener('click', function () {
+      settingsFilter.value = '';
+      applySettingsFilter();
+      settingsFilter.focus();
+    });
+  }
+
+  applySectionState();
 
   function measureStageAspect() {
     if (!stageFrame) return window.innerWidth / Math.max(1, window.innerHeight);
@@ -972,6 +1175,13 @@
     freqControls.hidden = normalized !== 'frequency';
     modeControls.hidden = normalized !== 'mode';
     musicControls.hidden = normalized !== 'music';
+    if (audioToneBlock) audioToneBlock.hidden = normalized === 'music';
+    openSection('driver', false);
+    if (settingsFilter && settingsFilter.value.trim()) {
+      settingsFilter.value = '';
+      applySettingsFilter();
+    }
+    updateSectionSummaries();
 
     if (normalized === 'mode' && state.dominantMode) {
       state.m = state.dominantMode.m;
@@ -1060,6 +1270,7 @@
     sandMaterialGroup.hidden = normalized === 'thermal';
     fieldToggleRow.classList.toggle('is-disabled', normalized !== 'sand');
     updateStageHint();
+    updateSectionSummaries();
   }
 
   function cycleViewMode() {
@@ -1349,10 +1560,13 @@
     npIdleBar.hidden = false;
     if (npState.spotifyConnected) {
       npIdleLabel.textContent = '◆ SPOTIFY: IDLE';
+      btnSpotifyEditId.hidden = true;
       btnSpotifySetup.hidden = true;
       btnSpotifyDisconnectIdle.hidden = false;
     } else {
-      npIdleLabel.textContent = 'SPOTIFY';
+      const hasSavedId = Boolean(SpotifyClient.getClientId());
+      npIdleLabel.textContent = hasSavedId ? 'SPOTIFY [SAVED]' : 'SPOTIFY';
+      btnSpotifyEditId.hidden = !hasSavedId;
       btnSpotifySetup.hidden = false;
       btnSpotifyDisconnectIdle.hidden = true;
     }
@@ -1430,6 +1644,9 @@
       if (payload.error && npState.source === 'spotify') {
         showNpCardError(payload.error.toUpperCase());
       } else if (payload.error && !payload.connected) {
+        npIdleBar.hidden = true;
+        npSetupBox.hidden = false;
+        btnSpotifyClearId.hidden = !SpotifyClient.getClientId();
         showNpSetupError(payload.error.toUpperCase());
       } else {
         showNpCardError('');
@@ -1439,16 +1656,57 @@
     }
   });
 
-  spotifyRedirectUri.textContent = SpotifyClient.getRedirectUri();
-  spotifyLocalhostWarn.hidden = !SpotifyClient.isLocalhostWarning();
-  spotifyClientIdInput.value = SpotifyClient.getClientId();
-
-  btnSpotifySetup.addEventListener('click', function () {
-    spotifyClientIdInput.value = SpotifyClient.getClientId();
+  function openSpotifySetupBox() {
+    const savedId = SpotifyClient.getClientId();
+    spotifyClientIdInput.value = savedId;
+    btnSpotifyClearId.hidden = !savedId;
     showNpSetupError('');
     npIdleBar.hidden = true;
     npSetupBox.hidden = false;
     spotifyClientIdInput.focus();
+  }
+
+  spotifyRedirectUri.textContent = SpotifyClient.getRedirectUri();
+  spotifyLocalhostWarn.hidden = !SpotifyClient.isLocalhostWarning();
+  spotifyClientIdInput.value = SpotifyClient.getClientId();
+  btnSpotifyClearId.hidden = !spotifyClientIdInput.value;
+
+  spotifyClientIdInput.addEventListener('input', function () {
+    const saved = SpotifyClient.setClientId(spotifyClientIdInput.value);
+    btnSpotifyClearId.hidden = !saved;
+  });
+
+  spotifyClientIdInput.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      btnSpotifyAuth.click();
+    }
+  });
+
+  btnSpotifySetup.addEventListener('click', async function () {
+    const savedId = SpotifyClient.getClientId();
+    if (savedId) {
+      try {
+        await SpotifyClient.connect(savedId);
+      } catch (err) {
+        openSpotifySetupBox();
+        showNpSetupError(((err && err.message) || 'FAILED TO START AUTHORIZATION.').toUpperCase());
+      }
+      return;
+    }
+    openSpotifySetupBox();
+  });
+
+  btnSpotifyEditId.addEventListener('click', function () {
+    openSpotifySetupBox();
+  });
+
+  btnSpotifyClearId.addEventListener('click', function () {
+    SpotifyClient.clearClientId();
+    spotifyClientIdInput.value = '';
+    btnSpotifyClearId.hidden = true;
+    showNpSetupError('');
+    renderNowPlayingDock();
   });
 
   btnSpotifyCancel.addEventListener('click', function () {
@@ -1715,6 +1973,50 @@
   sandPhysicsPrev.addEventListener('click', function () { setSandPhysics(cycleList(PHYSICS_ORDER, state.sandPhysics, -1)); });
   sandPhysicsNext.addEventListener('click', function () { setSandPhysics(cycleList(PHYSICS_ORDER, state.sandPhysics, 1)); });
 
+  function setPlateScalePct(pct) {
+    const clamped = Math.max(50, Math.min(250, Math.round(pct / 5) * 5));
+    state.plateScale = clamped / 100;
+    scaleSlider.value = String(clamped);
+    scaleReadout.textContent = state.plateScale.toFixed(2) + '×';
+    sim.setPlateScale(state.plateScale);
+
+    if (state.driverMode === 'music') {
+      const shapeKey = state.shape === 'circle' ? 'circle' : 'square';
+      musicState.rawModeShape = null;
+      if (musicState.modeA) {
+        Physics.computeSingleModeGrid(shapeKey, musicState.modeA, state.rotation, musicState.gridA, state.plateScale);
+      }
+      if (musicState.modeB) {
+        Physics.computeSingleModeGrid(shapeKey, musicState.modeB, state.rotation, musicState.gridB, state.plateScale);
+      }
+      if (musicState.bandModes[0]) {
+        Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[0], state.rotation, musicState.gridBass, state.plateScale);
+      }
+      if (musicState.bandModes[1]) {
+        Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[1], state.rotation, musicState.gridMid, state.plateScale);
+      }
+      if (musicState.bandModes[2]) {
+        Physics.computeSingleModeGrid(shapeKey, musicState.bandModes[2], state.rotation, musicState.gridHigh, state.plateScale);
+      }
+      if (state.musicStyle === 'sweep') {
+        musicState.lastSweepFreq = -1;
+      } else if (state.musicStyle === 'raw') {
+        ensureRawModeGrids(shapeKey);
+      } else {
+        const t = musicState.morphT;
+        const ease = t * t * (3 - 2 * t);
+        Physics.blendFields([musicState.gridA, musicState.gridB], [1 - ease, ease], shapeKey, field);
+        sim.markFieldUpdated();
+      }
+    } else {
+      rebuildField();
+    }
+    updateSurfaceHUD();
+  }
+  scaleSlider.addEventListener('input', function () { setPlateScalePct(Number(scaleSlider.value)); });
+  scalePrev.addEventListener('click', function () { setPlateScalePct(Math.round(state.plateScale * 100) - 10); });
+  scaleNext.addEventListener('click', function () { setPlateScalePct(Math.round(state.plateScale * 100) + 10); });
+
   function setDrivePct(pct) {
     const clamped = Math.max(0, Math.min(350, Math.round(pct)));
     state.drive = clamped / 100;
@@ -1738,6 +2040,7 @@
     densityReadout.textContent = clamped.toLocaleString();
     hudGrains.textContent = clamped.toLocaleString();
     sim.setActiveCount(clamped);
+    updateSectionSummaries();
   }
   densitySlider.addEventListener('input', function () { setDensity(Number(densitySlider.value)); });
   densityPrev.addEventListener('click', function () { setDensity(state.density - 2000); });
@@ -2236,8 +2539,9 @@
   // Keyboard shortcuts
   window.addEventListener('keydown', function (ev) {
     const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : '';
+    const isTextInput = tag === 'input' && ev.target.type !== 'range' && ev.target.type !== 'checkbox' && ev.target.type !== 'color';
     if (tag === 'button' || tag === 'input' || tag === 'textarea' || tag === 'select') {
-      if (ev.code !== 'Space' || tag === 'button' || tag === 'textarea' || tag === 'select') return;
+      if (ev.code !== 'Space' || tag === 'button' || tag === 'textarea' || tag === 'select' || isTextInput) return;
     }
 
     if (ev.code === 'Space') {
@@ -2273,7 +2577,7 @@
     }
     musicState.modeA = musicState.modeB;
     musicState.modeB = nextMode;
-    Physics.computeSingleModeGrid(shapeKey, nextMode, state.rotation, musicState.gridB);
+    Physics.computeSingleModeGrid(shapeKey, nextMode, state.rotation, musicState.gridB, state.plateScale);
     musicState.morphT = 0;
     musicState.morphDuration = durationSec || 0.42;
     state.dominantMode = nextMode;
@@ -2451,7 +2755,7 @@
             musicState.bandModes[slot] = next;
             const targetGrid =
               slot === 0 ? musicState.gridBass : slot === 1 ? musicState.gridMid : musicState.gridHigh;
-            Physics.computeSingleModeGrid(shapeKey, next, state.rotation, targetGrid);
+            Physics.computeSingleModeGrid(shapeKey, next, state.rotation, targetGrid, state.plateScale);
           }
         }
 
@@ -2478,7 +2782,7 @@
         if (Math.abs(musicState.sweepFreq - musicState.lastSweepFreq) > 3) {
           musicState.lastSweepFreq = musicState.sweepFreq;
           const info = Physics.computeField(
-            { shape: shapeKey, driverMode: 'frequency', freq: musicState.sweepFreq, rotation: state.rotation },
+            { shape: shapeKey, driverMode: 'frequency', freq: musicState.sweepFreq, rotation: state.rotation, scale: state.plateScale },
             field
           );
           state.dominantMode = info.dominantMode;
@@ -2509,6 +2813,7 @@
   syncModeSliders();
   renderPresets();
   sim.setDrive(state.drive);
+  sim.setPlateScale(state.plateScale);
   sim.setActiveCount(state.density);
   sim.setTheme(state.theme);
   sim.setShowField(state.showField);

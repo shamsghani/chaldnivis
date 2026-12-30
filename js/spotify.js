@@ -281,7 +281,12 @@
     function setClientId(id) {
       const trimmed = (id || '').trim();
       if (trimmed) storageSet(STORAGE_KEYS.clientId, trimmed);
+      else storageRemove(STORAGE_KEYS.clientId);
       return trimmed;
+    }
+
+    function clearClientId() {
+      storageRemove(STORAGE_KEYS.clientId);
     }
 
     async function connect(rawClientId) {
@@ -387,7 +392,13 @@
     async function getValidAccessToken() {
       const token = storageGet(STORAGE_KEYS.accessToken);
       const expiresAt = Number(storageGet(STORAGE_KEYS.expiresAt) || '0');
-      if (!token) return null;
+      if (!token) {
+        if (storageGet(STORAGE_KEYS.refreshToken)) {
+          const refreshed = await refreshAccessToken();
+          if (refreshed) return storageGet(STORAGE_KEYS.accessToken);
+        }
+        return null;
+      }
       if (expiresAt > 0 && Date.now() > expiresAt - 60000) {
         const refreshed = await refreshAccessToken();
         if (!refreshed) return null;
@@ -553,6 +564,13 @@
 
     async function init() {
       const params = new URLSearchParams(window.location.search);
+      const urlClientId = params.get('spotify_client_id');
+      if (urlClientId) {
+        setClientId(urlClientId);
+        params.delete('spotify_client_id');
+        const nextQuery = params.toString();
+        window.history.replaceState({}, document.title, window.location.pathname + (nextQuery ? '?' + nextQuery : ''));
+      }
       const code = params.get('code');
       const returnedState = params.get('state');
       const authError = params.get('error');
@@ -580,7 +598,8 @@
       }
 
       const existing = storageGet(STORAGE_KEYS.accessToken);
-      if (existing) {
+      const existingRefresh = storageGet(STORAGE_KEYS.refreshToken);
+      if (existing || existingRefresh) {
         connected = true;
         startPolling();
       } else {
@@ -597,6 +616,8 @@
       nextTrack: nextTrack,
       prevTrack: prevTrack,
       getClientId: getClientId,
+      setClientId: setClientId,
+      clearClientId: clearClientId,
       getRedirectUri: getRedirectUri,
       isLocalhostWarning: isLocalhostWarning,
       isConnected: function () { return connected; },

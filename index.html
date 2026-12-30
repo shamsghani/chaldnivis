@@ -8,14 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
-  <script defer src="js/physics.js?v=2"></script>
+  <link rel="stylesheet" href="styles.css?v=6" />
+  <script defer src="js/physics.js?v=6"></script>
   <script defer src="js/audio.js?v=2"></script>
   <script defer src="js/music.js?v=2"></script>
-  <script defer src="js/simulation.js?v=4"></script>
+  <script defer src="js/simulation.js?v=6"></script>
   <script defer src="js/recorder.js?v=2"></script>
-  <script defer src="js/spotify.js?v=4"></script>
-  <script defer src="js/app.js?v=4"></script>
+  <script defer src="js/spotify.js?v=5"></script>
+  <script defer src="js/app.js?v=6"></script>
 </head>
 <body>
   <!-- Full-window audio drag-and-drop overlay -->
@@ -68,510 +68,574 @@
         </div>
       </section>
 
-      <!-- Primary Terminal Tabs -->
-      <nav class="term-tabs" role="tablist" aria-label="Control sections">
-        <button type="button" role="tab" aria-selected="true" class="term-tab active" data-tab="driver" id="tabBtnDriver">DRIVER</button>
-        <button type="button" role="tab" aria-selected="false" class="term-tab" data-tab="physics" id="tabBtnPhysics">PHYSICS</button>
-        <button type="button" role="tab" aria-selected="false" class="term-tab" data-tab="surface" id="tabBtnSurface">SURFACE</button>
-        <button type="button" role="tab" aria-selected="false" class="term-tab" data-tab="presets" id="tabBtnPresets">PRESETS</button>
-      </nav>
+      <!-- Always-Visible Top-Level Driver Mode Bar -->
+      <div class="mode-bar" role="group" aria-label="Driver mode">
+        <button type="button" class="mode-bar-btn active" data-driver="frequency" id="driverFreq">FREQUENCY</button>
+        <button type="button" class="mode-bar-btn" data-driver="mode" id="driverMode">MODES</button>
+        <button type="button" class="mode-bar-btn" data-driver="music" id="driverMusic">MUSIC</button>
+      </div>
 
-      <!-- Scrollable Tab Body -->
-      <div class="term-body">
-        <!-- TAB 1: DRIVER -->
-        <section class="term-pane" id="tabDriver" role="tabpanel" aria-labelledby="tabBtnDriver">
-          <div class="term-subtabs" role="group" aria-label="Driver mode">
-            <button type="button" class="term-subtab active" data-driver="frequency" id="driverFreq">FREQUENCY</button>
-            <button type="button" class="term-subtab" data-driver="mode" id="driverMode">MODES</button>
-            <button type="button" class="term-subtab" data-driver="music" id="driverMusic">MUSIC</button>
-          </div>
+      <!-- Instant Settings Filter Bar -->
+      <div class="term-filter-bar">
+        <span class="term-filter-prompt" aria-hidden="true">&gt;</span>
+        <input type="text" id="settingsFilter" class="term-filter-input" placeholder="FILTER SETTINGS..." autocomplete="off" spellcheck="false" aria-label="Filter settings" />
+        <button type="button" class="term-btn-inline" id="btnClearFilter" aria-label="Clear filter" hidden>X</button>
+      </div>
 
-          <!-- Frequency Sweep Pane -->
-          <div id="freqControls" class="driver-pane">
-            <div class="term-row">
-              <span class="row-label">FREQUENCY</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <div class="row-stepper">
-                <button type="button" class="step-btn" id="freqPrev" aria-label="Decrease frequency">&lt;</button>
-                <span class="step-val" id="freqReadout">852 HZ</span>
-                <button type="button" class="step-btn" id="freqNext" aria-label="Increase frequency">&gt;</button>
+      <!-- Unified Scrollable Settings Body (Collapsible Sections) -->
+      <div class="term-body" id="settingsBody">
+        <!-- SECTION 01: DRIVER (FREQUENCY / MODES / MUSIC) -->
+        <section class="term-section is-open" id="secDriver" data-section="driver">
+          <button type="button" class="section-toggle" data-section-toggle="driver" aria-expanded="true">
+            <span class="section-caret" id="caretDriver">[-]</span>
+            <span class="section-title" id="driverSectionTitle">01 // FREQUENCY</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <span class="section-summary" id="summaryDriver">852 HZ</span>
+          </button>
+          <div class="section-body" id="bodyDriver">
+            <!-- Frequency Sweep Pane -->
+            <div id="freqControls" class="driver-pane">
+              <div class="setting-item" data-search="frequency hz pitch tune tone sweep spectrum">
+                <div class="term-row">
+                  <span class="row-label">FREQUENCY</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="freqPrev" aria-label="Decrease frequency">&lt;</button>
+                    <span class="step-val" id="freqReadout">852 HZ</span>
+                    <button type="button" class="step-btn" id="freqNext" aria-label="Increase frequency">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="freqSlider" min="100" max="2400" step="1" value="852" aria-label="Frequency in Hz" />
+                </div>
+              </div>
+
+              <div class="setting-item" data-search="resonance spectrum graph peaks snap">
+                <div class="term-frame">
+                  <canvas id="spectrumCanvas" width="400" height="72" aria-label="Resonance spectrum peaks. Click or drag to tune."></canvas>
+                  <div class="term-frame-axis">
+                    <span>100 HZ</span>
+                    <span>RESONANCE SPECTRUM</span>
+                    <span>2400 HZ</span>
+                  </div>
+                </div>
+
+                <div class="term-blank"></div>
+
+                <div class="term-row">
+                  <span class="row-label">RESONANCE</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <button type="button" class="row-action-btn" id="btnSnapResonance">SNAP TO PEAK</button>
+                </div>
+                <div class="term-note" id="nearestModeLabel">NEAREST: (3, 5)+</div>
               </div>
             </div>
-            <div class="term-slider-row">
-              <input type="range" id="freqSlider" min="100" max="2400" step="1" value="852" aria-label="Frequency in Hz" />
-            </div>
 
-            <div class="term-blank"></div>
+            <!-- Direct Modes Pane -->
+            <div id="modeControls" class="driver-pane" hidden>
+              <div class="setting-item" data-search="mode m nodal x diameters eigenmode">
+                <div class="term-row">
+                  <span class="row-label" id="modeMLabel">MODE M (NODAL X)</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="modeMPrev" aria-label="Decrease mode m">&lt;</button>
+                    <span class="step-val" id="modeMReadout">3</span>
+                    <button type="button" class="step-btn" id="modeMNext" aria-label="Increase mode m">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="modeMSlider" min="1" max="9" step="1" value="3" aria-label="Mode m" />
+                </div>
+              </div>
 
-            <div class="term-frame">
-              <canvas id="spectrumCanvas" width="400" height="72" aria-label="Resonance spectrum peaks. Click or drag to tune."></canvas>
-              <div class="term-frame-axis">
-                <span>100 HZ</span>
-                <span>RESONANCE SPECTRUM</span>
-                <span>2400 HZ</span>
+              <div class="setting-item" data-search="mode n nodal y circles eigenmode">
+                <div class="term-row">
+                  <span class="row-label" id="modeNLabel">MODE N (NODAL Y)</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="modeNPrev" aria-label="Decrease mode n">&lt;</button>
+                    <span class="step-val" id="modeNReadout">5</span>
+                    <button type="button" class="step-btn" id="modeNNext" aria-label="Increase mode n">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="modeNSlider" min="1" max="9" step="1" value="5" aria-label="Mode n" />
+                </div>
+              </div>
+
+              <!-- Square Symmetry Controls -->
+              <div id="squareSymmetryGroup" class="setting-item" data-search="symmetry mix phase antisymmetric symmetric">
+                <div class="term-row">
+                  <span class="row-label">SYMMETRY / MIX</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="symPrev" aria-label="Antisymmetric">&lt;</button>
+                    <span class="step-val" id="mixReadout">+1.00</span>
+                    <button type="button" class="step-btn" id="symNext" aria-label="Symmetric">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="mixSlider" min="-1" max="1" step="0.01" value="1" aria-label="Symmetry phase mix" />
+                </div>
+              </div>
+
+              <!-- Circle Rotation Control -->
+              <div id="circleRotationGroup" class="setting-item" data-search="rotation angle spin circle" hidden>
+                <div class="term-row">
+                  <span class="row-label">ROTATION ANGLE</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="rotPrev" aria-label="Rotate counter-clockwise">&lt;</button>
+                    <span class="step-val" id="rotationReadout">0°</span>
+                    <button type="button" class="step-btn" id="rotNext" aria-label="Rotate clockwise">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="rotationSlider" min="0" max="180" step="1" value="0" aria-label="Rotation angle in degrees" />
+                </div>
               </div>
             </div>
 
-            <div class="term-blank"></div>
+            <!-- Music Visualizer Pane -->
+            <div id="musicControls" class="driver-pane" hidden>
+              <input type="file" id="audioFileInput" accept="audio/*" hidden />
 
-            <div class="term-row">
-              <span class="row-label">RESONANCE</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <button type="button" class="row-action-btn" id="btnSnapResonance">SNAP TO PEAK</button>
-            </div>
-            <div class="term-note" id="nearestModeLabel">NEAREST: (3, 5)+</div>
-          </div>
+              <div class="setting-item" data-search="music audio source file demo mic microphone tab spotify input">
+                <div class="term-grid-4" role="group" aria-label="Audio input source">
+                  <button type="button" class="term-btn" id="srcFile">FILE</button>
+                  <button type="button" class="term-btn" id="srcDemo">DEMO</button>
+                  <button type="button" class="term-btn" id="srcMic">MIC</button>
+                  <button type="button" class="term-btn" id="srcTab">TAB</button>
+                </div>
 
-          <!-- Direct Modes Pane -->
-          <div id="modeControls" class="driver-pane" hidden>
-            <div class="term-row">
-              <span class="row-label" id="modeMLabel">MODE M (NODAL X)</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <div class="row-stepper">
-                <button type="button" class="step-btn" id="modeMPrev" aria-label="Decrease mode m">&lt;</button>
-                <span class="step-val" id="modeMReadout">3</span>
-                <button type="button" class="step-btn" id="modeMNext" aria-label="Increase mode m">&gt;</button>
+                <div id="musicStatus" class="music-status" role="status" hidden></div>
+
+                <!-- Active Source / Mini Player Box -->
+                <div id="musicPlayerCard" class="player-card" hidden>
+                  <div class="player-top">
+                    <div class="player-title-wrap">
+                      <span class="status-diamond" id="playerDot" aria-hidden="true">◆</span>
+                      <span class="player-title" id="musicTrackTitle">NO SOURCE</span>
+                    </div>
+                    <button type="button" class="term-btn-inline" id="btnMusicStop" title="Stop audio source">STOP</button>
+                  </div>
+
+                  <div id="musicFileTransport" class="player-transport" hidden>
+                    <button type="button" class="term-btn-inline" id="btnMusicPlayPause" title="Play / Pause track">PAUSE</button>
+                    <input type="range" id="musicSeek" min="0" max="100" step="0.1" value="0" aria-label="Track seek position" />
+                    <span class="player-time" id="musicTimeReadout">0:00 / 0:00</span>
+                    <button type="button" class="term-btn-inline" id="btnMusicLoop" aria-pressed="false" title="Toggle loop">LOOP</button>
+                  </div>
+
+                  <div id="musicVolumeRow" class="player-vol-row" hidden>
+                    <span class="player-vol-label">VOL</span>
+                    <input type="range" id="musicVolumeSlider" min="0" max="100" step="1" value="78" aria-label="Music playback volume" />
+                    <span class="player-time" id="musicVolumeReadout">78%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Monochrome Live Spectrum Meter -->
+              <div class="setting-item" data-search="meter analyzer bass mid high beat spectrum live">
+                <div class="term-frame">
+                  <canvas id="musicVizCanvas" width="400" height="58" aria-label="Live audio spectrum analyzer"></canvas>
+                  <div class="term-frame-axis meter-pills">
+                    <span>BASS <b id="meterBass">0</b></span>
+                    <span>MID <b id="meterMid">0</b></span>
+                    <span>HIGH <b id="meterHigh">0</b></span>
+                    <span class="meter-beat"><span class="beat-sq" id="meterBeatLed"></span>BEAT</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-item" data-search="reactive style beat morph edm bands sweep raw audio">
+                <div class="term-row">
+                  <span class="row-label">REACTIVE STYLE</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="musicStylePrev" aria-label="Previous reactive style">&lt;</button>
+                    <span class="step-val" id="musicStyleReadout">BEAT MORPH</span>
+                    <button type="button" class="step-btn" id="musicStyleNext" aria-label="Next reactive style">&gt;</button>
+                  </div>
+                </div>
+
+                <div class="term-note" id="rawAudioNote" hidden>DIRECT FFT -&gt; EIGENMODE SUPERPOSITION (NO AGC / NO BEAT FX)</div>
+              </div>
+
+              <div class="setting-item" data-search="sensitivity preamp gain reaction strength music">
+                <div class="term-row">
+                  <span class="row-label" id="musicSensLabel">SENSITIVITY</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="musicSensPrev" aria-label="Decrease sensitivity">&lt;</button>
+                    <span class="step-val" id="musicSensReadout">140%</span>
+                    <button type="button" class="step-btn" id="musicSensNext" aria-label="Increase sensitivity">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="musicSensSlider" min="40" max="300" step="5" value="140" aria-label="Music sensitivity" />
+                </div>
+              </div>
+
+              <div id="plateRingRow" class="setting-item" data-search="plate ring decay sustain tail ms edm">
+                <div class="term-row">
+                  <span class="row-label">PLATE RING</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="plateRingPrev" aria-label="Decrease plate ring decay">&lt;</button>
+                    <span class="step-val" id="plateRingReadout">320 MS</span>
+                    <button type="button" class="step-btn" id="plateRingNext" aria-label="Increase plate ring decay">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="plateRingSlider" min="50" max="700" step="10" value="320" aria-label="Plate ring decay time" />
+                </div>
+              </div>
+
+              <div id="beatHoldRow" class="setting-item" data-search="beat hold morph tempo switch count">
+                <div class="term-row">
+                  <span class="row-label">BEAT HOLD</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="beatHoldPrev" aria-label="Decrease beat hold">&lt;</button>
+                    <span class="step-val" id="beatHoldReadout">4 BEATS</span>
+                    <button type="button" class="step-btn" id="beatHoldNext" aria-label="Increase beat hold">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="beatHoldSlider" min="1" max="8" step="1" value="4" aria-label="Beat hold count" />
+                </div>
+              </div>
+
+              <div id="kickScatterRow" class="setting-item" data-search="kick scatter impulse burst bounce bass drop">
+                <div class="term-row">
+                  <span class="row-label">KICK SCATTER</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="kickScatterPrev" aria-label="Decrease kick scatter">&lt;</button>
+                    <span class="step-val" id="kickScatterReadout">60%</span>
+                    <button type="button" class="step-btn" id="kickScatterNext" aria-label="Increase kick scatter">&gt;</button>
+                  </div>
+                </div>
+                <div class="term-slider-row">
+                  <input type="range" id="kickScatterSlider" min="0" max="100" step="1" value="60" aria-label="Kick scatter intensity" />
+                </div>
               </div>
             </div>
-            <div class="term-slider-row">
-              <input type="range" id="modeMSlider" min="1" max="9" step="1" value="3" aria-label="Mode m" />
-            </div>
 
-            <div class="term-row">
-              <span class="row-label" id="modeNLabel">MODE N (NODAL Y)</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <div class="row-stepper">
-                <button type="button" class="step-btn" id="modeNPrev" aria-label="Decrease mode n">&lt;</button>
-                <span class="step-val" id="modeNReadout">5</span>
-                <button type="button" class="step-btn" id="modeNNext" aria-label="Increase mode n">&gt;</button>
-              </div>
-            </div>
-            <div class="term-slider-row">
-              <input type="range" id="modeNSlider" min="1" max="9" step="1" value="5" aria-label="Mode n" />
-            </div>
-
-            <div class="term-blank"></div>
-
-            <!-- Square Symmetry Controls -->
-            <div id="squareSymmetryGroup">
+            <!-- Synth Tone Controls (kept with Frequency / Modes, hidden in Music mode) -->
+            <div id="audioToneBlock" class="setting-item" data-search="audio tone sound sine mute volume speaker m">
               <div class="term-row">
-                <span class="row-label">SYMMETRY / MIX</span>
+                <span class="row-label">AUDIO TONE [M]</span>
                 <span class="row-dots" aria-hidden="true"></span>
                 <div class="row-stepper">
-                  <button type="button" class="step-btn" id="symPrev" aria-label="Antisymmetric">&lt;</button>
-                  <span class="step-val" id="mixReadout">+1.00</span>
-                  <button type="button" class="step-btn" id="symNext" aria-label="Symmetric">&gt;</button>
+                  <button type="button" class="step-btn" id="audioTogglePrev" aria-label="Turn audio tone off">&lt;</button>
+                  <button type="button" class="step-val-btn" id="audioToggle" role="switch" aria-checked="false">OFF</button>
+                  <button type="button" class="step-btn" id="audioToggleNext" aria-label="Turn audio tone on">&gt;</button>
                 </div>
               </div>
-              <div class="term-slider-row">
-                <input type="range" id="mixSlider" min="-1" max="1" step="0.01" value="1" aria-label="Symmetry phase mix" />
-              </div>
-            </div>
 
-            <!-- Circle Rotation Control -->
-            <div id="circleRotationGroup" hidden>
-              <div class="term-row">
-                <span class="row-label">ROTATION ANGLE</span>
-                <span class="row-dots" aria-hidden="true"></span>
-                <div class="row-stepper">
-                  <button type="button" class="step-btn" id="rotPrev" aria-label="Rotate counter-clockwise">&lt;</button>
-                  <span class="step-val" id="rotationReadout">0°</span>
-                  <button type="button" class="step-btn" id="rotNext" aria-label="Rotate clockwise">&gt;</button>
+              <div id="volumeWrap" class="term-subrow is-disabled">
+                <div class="term-row">
+                  <span class="row-label">TONE VOLUME</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="volumePrev" aria-label="Decrease tone volume">&lt;</button>
+                    <span class="step-val" id="volumeReadout">28%</span>
+                    <button type="button" class="step-btn" id="volumeNext" aria-label="Increase tone volume">&gt;</button>
+                  </div>
                 </div>
-              </div>
-              <div class="term-slider-row">
-                <input type="range" id="rotationSlider" min="0" max="180" step="1" value="0" aria-label="Rotation angle in degrees" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Music Visualizer Pane -->
-          <div id="musicControls" class="driver-pane" hidden>
-            <input type="file" id="audioFileInput" accept="audio/*" hidden />
-
-            <div class="term-grid-4" role="group" aria-label="Audio input source">
-              <button type="button" class="term-btn" id="srcFile">FILE</button>
-              <button type="button" class="term-btn" id="srcDemo">DEMO</button>
-              <button type="button" class="term-btn" id="srcMic">MIC</button>
-              <button type="button" class="term-btn" id="srcTab">TAB</button>
-            </div>
-
-            <div id="musicStatus" class="music-status" role="status" hidden></div>
-
-            <!-- Active Source / Mini Player Box -->
-            <div id="musicPlayerCard" class="player-card" hidden>
-              <div class="player-top">
-                <div class="player-title-wrap">
-                  <span class="status-diamond" id="playerDot" aria-hidden="true">◆</span>
-                  <span class="player-title" id="musicTrackTitle">NO SOURCE</span>
+                <div class="term-slider-row">
+                  <input type="range" id="volumeSlider" min="0" max="100" step="1" value="28" aria-label="Audio tone volume" />
                 </div>
-                <button type="button" class="term-btn-inline" id="btnMusicStop" title="Stop audio source">STOP</button>
-              </div>
-
-              <div id="musicFileTransport" class="player-transport" hidden>
-                <button type="button" class="term-btn-inline" id="btnMusicPlayPause" title="Play / Pause track">PAUSE</button>
-                <input type="range" id="musicSeek" min="0" max="100" step="0.1" value="0" aria-label="Track seek position" />
-                <span class="player-time" id="musicTimeReadout">0:00 / 0:00</span>
-                <button type="button" class="term-btn-inline" id="btnMusicLoop" aria-pressed="false" title="Toggle loop">LOOP</button>
-              </div>
-
-              <div id="musicVolumeRow" class="player-vol-row" hidden>
-                <span class="player-vol-label">VOL</span>
-                <input type="range" id="musicVolumeSlider" min="0" max="100" step="1" value="78" aria-label="Music playback volume" />
-                <span class="player-time" id="musicVolumeReadout">78%</span>
-              </div>
-            </div>
-
-            <div class="term-blank"></div>
-
-            <!-- Monochrome Live Spectrum Meter -->
-            <div class="term-frame">
-              <canvas id="musicVizCanvas" width="400" height="58" aria-label="Live audio spectrum analyzer"></canvas>
-              <div class="term-frame-axis meter-pills">
-                <span>BASS <b id="meterBass">0</b></span>
-                <span>MID <b id="meterMid">0</b></span>
-                <span>HIGH <b id="meterHigh">0</b></span>
-                <span class="meter-beat"><span class="beat-sq" id="meterBeatLed"></span>BEAT</span>
-              </div>
-            </div>
-
-            <div class="term-blank"></div>
-
-            <div class="term-row">
-              <span class="row-label">REACTIVE STYLE</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <div class="row-stepper">
-                <button type="button" class="step-btn" id="musicStylePrev" aria-label="Previous reactive style">&lt;</button>
-                <span class="step-val" id="musicStyleReadout">BEAT MORPH</span>
-                <button type="button" class="step-btn" id="musicStyleNext" aria-label="Next reactive style">&gt;</button>
-              </div>
-            </div>
-
-            <div class="term-note" id="rawAudioNote" hidden>DIRECT FFT -&gt; EIGENMODE SUPERPOSITION (NO AGC / NO BEAT FX)</div>
-
-            <div class="term-row">
-              <span class="row-label" id="musicSensLabel">SENSITIVITY</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <div class="row-stepper">
-                <button type="button" class="step-btn" id="musicSensPrev" aria-label="Decrease sensitivity">&lt;</button>
-                <span class="step-val" id="musicSensReadout">140%</span>
-                <button type="button" class="step-btn" id="musicSensNext" aria-label="Increase sensitivity">&gt;</button>
-              </div>
-            </div>
-            <div class="term-slider-row">
-              <input type="range" id="musicSensSlider" min="40" max="300" step="5" value="140" aria-label="Music sensitivity" />
-            </div>
-
-            <div id="plateRingRow">
-              <div class="term-row">
-                <span class="row-label">PLATE RING</span>
-                <span class="row-dots" aria-hidden="true"></span>
-                <div class="row-stepper">
-                  <button type="button" class="step-btn" id="plateRingPrev" aria-label="Decrease plate ring decay">&lt;</button>
-                  <span class="step-val" id="plateRingReadout">320 MS</span>
-                  <button type="button" class="step-btn" id="plateRingNext" aria-label="Increase plate ring decay">&gt;</button>
-                </div>
-              </div>
-              <div class="term-slider-row">
-                <input type="range" id="plateRingSlider" min="50" max="700" step="10" value="320" aria-label="Plate ring decay time" />
-              </div>
-            </div>
-
-            <div id="beatHoldRow">
-              <div class="term-row">
-                <span class="row-label">BEAT HOLD</span>
-                <span class="row-dots" aria-hidden="true"></span>
-                <div class="row-stepper">
-                  <button type="button" class="step-btn" id="beatHoldPrev" aria-label="Decrease beat hold">&lt;</button>
-                  <span class="step-val" id="beatHoldReadout">4 BEATS</span>
-                  <button type="button" class="step-btn" id="beatHoldNext" aria-label="Increase beat hold">&gt;</button>
-                </div>
-              </div>
-              <div class="term-slider-row">
-                <input type="range" id="beatHoldSlider" min="1" max="8" step="1" value="4" aria-label="Beat hold count" />
-              </div>
-            </div>
-
-            <div id="kickScatterRow">
-              <div class="term-row">
-                <span class="row-label">KICK SCATTER</span>
-                <span class="row-dots" aria-hidden="true"></span>
-                <div class="row-stepper">
-                  <button type="button" class="step-btn" id="kickScatterPrev" aria-label="Decrease kick scatter">&lt;</button>
-                  <span class="step-val" id="kickScatterReadout">60%</span>
-                  <button type="button" class="step-btn" id="kickScatterNext" aria-label="Increase kick scatter">&gt;</button>
-                </div>
-              </div>
-              <div class="term-slider-row">
-                <input type="range" id="kickScatterSlider" min="0" max="100" step="1" value="60" aria-label="Kick scatter intensity" />
               </div>
             </div>
           </div>
         </section>
 
-        <!-- TAB 2: PHYSICS -->
-        <section class="term-pane" id="tabPhysics" role="tabpanel" aria-labelledby="tabBtnPhysics" hidden>
-          <div class="term-row">
-            <span class="row-label">PLATE GEOMETRY</span>
+        <!-- SECTION 02: PLATE & PHYSICS -->
+        <section class="term-section is-open" id="secPhysics" data-section="physics">
+          <button type="button" class="section-toggle" data-section-toggle="physics" aria-expanded="true">
+            <span class="section-caret" id="caretPhysics">[-]</span>
+            <span class="section-title">02 // PLATE &amp; PHYSICS</span>
             <span class="row-dots" aria-hidden="true"></span>
-            <div class="row-stepper">
-              <button type="button" class="step-btn" id="shapePrev" aria-label="Previous plate geometry">&lt;</button>
-              <span class="step-val" id="shapeReadout">SQUARE</span>
-              <button type="button" class="step-btn" id="shapeNext" aria-label="Next plate geometry">&gt;</button>
-            </div>
-          </div>
-
-          <div class="term-row">
-            <span class="row-label">SAND PHYSICS</span>
-            <span class="row-dots" aria-hidden="true"></span>
-            <div class="row-stepper">
-              <button type="button" class="step-btn" id="sandPhysicsPrev" aria-label="Previous sand physics mode">&lt;</button>
-              <span class="step-val" id="sandPhysicsReadout">COLLISIONS</span>
-              <button type="button" class="step-btn" id="sandPhysicsNext" aria-label="Next sand physics mode">&gt;</button>
-            </div>
-          </div>
-
-          <div class="term-blank"></div>
-
-          <div class="term-row">
-            <span class="row-label">DRIVE AMPLITUDE</span>
-            <span class="row-dots" aria-hidden="true"></span>
-            <div class="row-stepper">
-              <button type="button" class="step-btn" id="drivePrev" aria-label="Decrease drive amplitude">&lt;</button>
-              <span class="step-val" id="driveReadout">120%</span>
-              <button type="button" class="step-btn" id="driveNext" aria-label="Increase drive amplitude">&gt;</button>
-            </div>
-          </div>
-          <div class="term-slider-row">
-            <input type="range" id="driveSlider" min="0" max="350" step="1" value="120" aria-label="Drive amplitude" />
-          </div>
-
-          <div class="term-row">
-            <span class="row-label">SAND DENSITY</span>
-            <span class="row-dots" aria-hidden="true"></span>
-            <div class="row-stepper">
-              <button type="button" class="step-btn" id="densityPrev" aria-label="Decrease sand density">&lt;</button>
-              <span class="step-val" id="densityReadout">24,000</span>
-              <button type="button" class="step-btn" id="densityNext" aria-label="Increase sand density">&gt;</button>
-            </div>
-          </div>
-          <div class="term-slider-row">
-            <input type="range" id="densitySlider" min="6000" max="75000" step="1000" value="24000" aria-label="Sand grain density" />
-          </div>
-
-          <div class="term-blank"></div>
-
-          <div class="term-row">
-            <span class="row-label">AUDIO TONE [M]</span>
-            <span class="row-dots" aria-hidden="true"></span>
-            <div class="row-stepper">
-              <button type="button" class="step-btn" id="audioTogglePrev" aria-label="Turn audio tone off">&lt;</button>
-              <button type="button" class="step-val-btn" id="audioToggle" role="switch" aria-checked="false">OFF</button>
-              <button type="button" class="step-btn" id="audioToggleNext" aria-label="Turn audio tone on">&gt;</button>
-            </div>
-          </div>
-
-          <div id="volumeWrap" class="term-subrow is-disabled">
-            <div class="term-row">
-              <span class="row-label">TONE VOLUME</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <div class="row-stepper">
-                <button type="button" class="step-btn" id="volumePrev" aria-label="Decrease tone volume">&lt;</button>
-                <span class="step-val" id="volumeReadout">28%</span>
-                <button type="button" class="step-btn" id="volumeNext" aria-label="Increase tone volume">&gt;</button>
+            <span class="section-summary" id="summaryPhysics">1.00× · 24K</span>
+          </button>
+          <div class="section-body" id="bodyPhysics">
+            <div class="setting-item" data-search="plate geometry shape square circle screen fullscreen size">
+              <div class="term-row">
+                <span class="row-label">PLATE GEOMETRY</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="shapePrev" aria-label="Previous plate geometry">&lt;</button>
+                  <span class="step-val" id="shapeReadout">SQUARE</span>
+                  <button type="button" class="step-btn" id="shapeNext" aria-label="Next plate geometry">&gt;</button>
+                </div>
               </div>
             </div>
-            <div class="term-slider-row">
-              <input type="range" id="volumeSlider" min="0" max="100" step="1" value="28" aria-label="Audio tone volume" />
+
+            <div class="setting-item" data-search="plate scale size bigger smaller zoom wavelength grain diameter">
+              <div class="term-row">
+                <span class="row-label">PLATE SCALE</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="scalePrev" aria-label="Decrease plate scale">&lt;</button>
+                  <span class="step-val" id="scaleReadout">1.00×</span>
+                  <button type="button" class="step-btn" id="scaleNext" aria-label="Increase plate scale">&gt;</button>
+                </div>
+              </div>
+              <div class="term-slider-row">
+                <input type="range" id="scaleSlider" min="50" max="250" step="5" value="100" aria-label="Plate physical scale multiplier" />
+              </div>
+            </div>
+
+            <div class="setting-item" data-search="sand physics collisions anti-clump even classic simulation">
+              <div class="term-row">
+                <span class="row-label">SAND PHYSICS</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="sandPhysicsPrev" aria-label="Previous sand physics mode">&lt;</button>
+                  <span class="step-val" id="sandPhysicsReadout">COLLISIONS</span>
+                  <button type="button" class="step-btn" id="sandPhysicsNext" aria-label="Next sand physics mode">&gt;</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-item" data-search="drive amplitude power vibration strength energy">
+              <div class="term-row">
+                <span class="row-label">DRIVE AMPLITUDE</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="drivePrev" aria-label="Decrease drive amplitude">&lt;</button>
+                  <span class="step-val" id="driveReadout">120%</span>
+                  <button type="button" class="step-btn" id="driveNext" aria-label="Increase drive amplitude">&gt;</button>
+                </div>
+              </div>
+              <div class="term-slider-row">
+                <input type="range" id="driveSlider" min="0" max="350" step="1" value="120" aria-label="Drive amplitude" />
+              </div>
+            </div>
+
+            <div class="setting-item" data-search="sand density grains particles count amount">
+              <div class="term-row">
+                <span class="row-label">SAND DENSITY</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="densityPrev" aria-label="Decrease sand density">&lt;</button>
+                  <span class="step-val" id="densityReadout">24,000</span>
+                  <button type="button" class="step-btn" id="densityNext" aria-label="Increase sand density">&gt;</button>
+                </div>
+              </div>
+              <div class="term-slider-row">
+                <input type="range" id="densitySlider" min="6000" max="75000" step="1000" value="24000" aria-label="Sand grain density" />
+              </div>
             </div>
           </div>
         </section>
 
-        <!-- TAB 3: SURFACE -->
-        <section class="term-pane" id="tabSurface" role="tabpanel" aria-labelledby="tabBtnSurface" hidden>
-          <div class="term-row">
-            <span class="row-label">VIEW MODE [V]</span>
+        <!-- SECTION 03: COLORS & VIEW -->
+        <section class="term-section is-open" id="secSurface" data-section="surface">
+          <button type="button" class="section-toggle" data-section-toggle="surface" aria-expanded="true">
+            <span class="section-caret" id="caretSurface">[-]</span>
+            <span class="section-title">03 // COLORS &amp; VIEW</span>
             <span class="row-dots" aria-hidden="true"></span>
-            <div class="row-stepper">
-              <button type="button" class="step-btn" id="viewModePrev" aria-label="Previous view mode">&lt;</button>
-              <span class="step-val" id="viewModeReadout">SAND</span>
-              <button type="button" class="step-btn" id="viewModeNext" aria-label="Next view mode">&gt;</button>
-            </div>
-          </div>
-
-          <div class="term-subrow" id="fieldToggleRow">
-            <div class="term-row">
-              <span class="row-label">WAVE FIELD [H]</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <div class="row-stepper">
-                <button type="button" class="step-btn" id="fieldTogglePrev" aria-label="Hide wave field">&lt;</button>
-                <button type="button" class="step-val-btn" id="fieldToggle" role="switch" aria-checked="false">OFF</button>
-                <button type="button" class="step-btn" id="fieldToggleNext" aria-label="Show wave field">&gt;</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="term-blank"></div>
-
-          <div class="term-row">
-            <span class="row-label">ALBUM ART COLORS</span>
-            <span class="row-dots" aria-hidden="true"></span>
-            <div class="row-stepper">
-              <button type="button" class="step-btn" id="artColorsPrev" aria-label="Disable album art color sync">&lt;</button>
-              <button type="button" class="step-val-btn" id="artColorsToggle" role="switch" aria-checked="false">OFF</button>
-              <button type="button" class="step-btn" id="artColorsNext" aria-label="Enable album art color sync">&gt;</button>
-            </div>
-          </div>
-
-          <div class="term-subrow is-disabled" id="artColorModeRow">
-            <div class="term-row">
-              <span class="row-label">ART COLOR MODE</span>
-              <span class="row-dots" aria-hidden="true"></span>
-              <div class="row-stepper">
-                <button type="button" class="step-btn" id="artModePrev" aria-label="Previous album art color mode">&lt;</button>
-                <span class="step-val" id="artModeReadout">MOTION</span>
-                <button type="button" class="step-btn" id="artModeNext" aria-label="Next album art color mode">&gt;</button>
-              </div>
-            </div>
-            <div class="art-palette-bar" id="artPaletteBar">
-              <span class="art-palette-swatches" aria-hidden="true">
-                <span class="inline-swatch" id="artSw0" style="background: #0c1018;"></span>
-                <span class="inline-swatch" id="artSw1" style="background: #191e27;"></span>
-                <span class="inline-swatch" id="artSw2" style="background: #5484a8;"></span>
-                <span class="inline-swatch" id="artSw3" style="background: #7cd4e0;"></span>
-                <span class="inline-swatch" id="artSw4" style="background: #f2e5cc;"></span>
-              </span>
-              <span class="art-mode-desc" id="artModeDesc">4-STOP VELOCITY RAMP + PLATE WASH</span>
-            </div>
-          </div>
-
-          <div class="term-blank"></div>
-
-          <div id="plateColorGroup">
-            <div class="term-section-line">
-              <span>PLATE COLOR</span>
-              <span class="swatch-label-right">
-                <span id="plateThemeName">OBSIDIAN</span>
-                <input type="color" class="color-picker-sq" id="customPlateColor" value="#191e27" title="Pick custom plate color" aria-label="Custom plate color" />
-              </span>
-            </div>
-            <div class="swatch-grid plate-swatch-grid" role="group" aria-label="Plate surface color">
-              <button type="button" class="swatch-btn active" data-plate-theme="obsidian" title="Obsidian — brushed dark steel">
-                <span class="swatch-sq" style="background: #191e27;"></span>
-                <span>OBSIDIAN</span>
-              </button>
-              <button type="button" class="swatch-btn" data-plate-theme="black" title="Pitch Black — matte pure black">
-                <span class="swatch-sq" style="background: #040507;"></span>
-                <span>BLACK</span>
-              </button>
-              <button type="button" class="swatch-btn" data-plate-theme="midnight" title="Midnight — deep anodized navy">
-                <span class="swatch-sq" style="background: #0e192d;"></span>
-                <span>MIDNIGHT</span>
-              </button>
-              <button type="button" class="swatch-btn" data-plate-theme="bronze" title="Bronze — dark aged bronze">
-                <span class="swatch-sq" style="background: #261b13;"></span>
-                <span>BRONZE</span>
-              </button>
-              <button type="button" class="swatch-btn" data-plate-theme="crimson" title="Oxblood — deep anodized burgundy">
-                <span class="swatch-sq" style="background: #251016;"></span>
-                <span>OXBLOOD</span>
-              </button>
-              <button type="button" class="swatch-btn" data-plate-theme="forest" title="Forest — deep emerald slate">
-                <span class="swatch-sq" style="background: #0e221c;"></span>
-                <span>FOREST</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="term-blank"></div>
-
-          <div id="sandMaterialGroup">
-            <div class="term-section-line">
-              <span>SAND MATERIAL</span>
-              <span class="swatch-label-right">
-                <span id="themeName">QUARTZ</span>
-                <input type="color" class="color-picker-sq" id="customSandColor" value="#f2e5cc" title="Pick custom sand color" aria-label="Custom sand color" />
-              </span>
-            </div>
-            <div class="swatch-grid sand-swatch-grid" role="group" aria-label="Sand material color">
-              <button type="button" class="swatch-btn active" data-theme="quartz" title="Quartz — warm ivory">
-                <span class="swatch-sq" style="background: #f2e5cc;"></span>
-                <span>QUARTZ</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="brass" title="Brass — warm gold">
-                <span class="swatch-sq" style="background: #e6b35c;"></span>
-                <span>BRASS</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="salt" title="Salt — crisp white">
-                <span class="swatch-sq" style="background: #eef3f8;"></span>
-                <span>SALT</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="phosphor" title="Phosphor — luminous cyan">
-                <span class="swatch-sq" style="background: #7cf7e4;"></span>
-                <span>PHOSPHOR</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="ember" title="Ember — warm copper orange">
-                <span class="swatch-sq" style="background: #ff6b35;"></span>
-                <span>EMBER</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="rose" title="Rose — soft pink quartz">
-                <span class="swatch-sq" style="background: #f48fb1;"></span>
-                <span>ROSE</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="amethyst" title="Amethyst — violet crystal">
-                <span class="swatch-sq" style="background: #b88cff;"></span>
-                <span>AMETHYST</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="cobalt" title="Cobalt — bright azure">
-                <span class="swatch-sq" style="background: #54a0ff;"></span>
-                <span>COBALT</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="emerald" title="Emerald — crisp jade">
-                <span class="swatch-sq" style="background: #4cd97b;"></span>
-                <span>EMERALD</span>
-              </button>
-              <button type="button" class="swatch-btn" data-theme="onyx" title="Onyx — dark charcoal sand">
-                <span class="swatch-sq" style="background: #1a1f28;"></span>
-                <span>ONYX</span>
-              </button>
-              <button type="button" class="swatch-btn swatch-btn-wide" data-theme="kinetic" title="Kinetic — black sand on black plate, glows electric cyan when moving">
-                <span class="swatch-main">
-                  <span class="swatch-sq swatch-sq-kinetic" id="kineticSwatchSq"></span>
-                  <span>KINETIC</span>
-                </span>
-                <span class="swatch-hint">[GLOW]</span>
-              </button>
-            </div>
-
-            <div id="kineticColorsGroup" class="term-subrow kinetic-colors-group" hidden>
+            <span class="section-summary" id="summarySurface">SAND · OBSIDIAN</span>
+          </button>
+          <div class="section-body" id="bodySurface">
+            <div class="setting-item" data-search="view mode sand thermal heat hybrid wave field overlay v h">
               <div class="term-row">
-                <span class="row-label">STATIC COLOR</span>
+                <span class="row-label">VIEW MODE [V]</span>
                 <span class="row-dots" aria-hidden="true"></span>
-                <span class="kinetic-color-ctrl">
-                  <span id="kineticStaticHex">#040507</span>
-                  <input type="color" class="color-picker-sq" id="kineticStaticColor" value="#040507" title="Kinetic resting sand color" aria-label="Kinetic static color" />
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="viewModePrev" aria-label="Previous view mode">&lt;</button>
+                  <span class="step-val" id="viewModeReadout">SAND</span>
+                  <button type="button" class="step-btn" id="viewModeNext" aria-label="Next view mode">&gt;</button>
+                </div>
+              </div>
+
+              <div class="term-subrow" id="fieldToggleRow">
+                <div class="term-row">
+                  <span class="row-label">WAVE FIELD [H]</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="fieldTogglePrev" aria-label="Hide wave field">&lt;</button>
+                    <button type="button" class="step-val-btn" id="fieldToggle" role="switch" aria-checked="false">OFF</button>
+                    <button type="button" class="step-btn" id="fieldToggleNext" aria-label="Show wave field">&gt;</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-item" data-search="album art colors spotify cover sync motion sorted mix shatter spatial duo palette">
+              <div class="term-row">
+                <span class="row-label">ALBUM ART COLORS</span>
+                <span class="row-dots" aria-hidden="true"></span>
+                <div class="row-stepper">
+                  <button type="button" class="step-btn" id="artColorsPrev" aria-label="Disable album art color sync">&lt;</button>
+                  <button type="button" class="step-val-btn" id="artColorsToggle" role="switch" aria-checked="false">OFF</button>
+                  <button type="button" class="step-btn" id="artColorsNext" aria-label="Enable album art color sync">&gt;</button>
+                </div>
+              </div>
+
+              <div class="term-subrow is-disabled" id="artColorModeRow">
+                <div class="term-row">
+                  <span class="row-label">ART COLOR MODE</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <div class="row-stepper">
+                    <button type="button" class="step-btn" id="artModePrev" aria-label="Previous album art color mode">&lt;</button>
+                    <span class="step-val" id="artModeReadout">MOTION</span>
+                    <button type="button" class="step-btn" id="artModeNext" aria-label="Next album art color mode">&gt;</button>
+                  </div>
+                </div>
+                <div class="art-palette-bar" id="artPaletteBar">
+                  <span class="art-palette-swatches" aria-hidden="true">
+                    <span class="inline-swatch" id="artSw0" style="background: #0c1018;"></span>
+                    <span class="inline-swatch" id="artSw1" style="background: #191e27;"></span>
+                    <span class="inline-swatch" id="artSw2" style="background: #5484a8;"></span>
+                    <span class="inline-swatch" id="artSw3" style="background: #7cd4e0;"></span>
+                    <span class="inline-swatch" id="artSw4" style="background: #f2e5cc;"></span>
+                  </span>
+                  <span class="art-mode-desc" id="artModeDesc">4-STOP VELOCITY RAMP + PLATE WASH</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="plateColorGroup" class="setting-item" data-search="plate color background surface obsidian black midnight bronze oxblood forest custom">
+              <div class="term-section-line">
+                <span>PLATE COLOR</span>
+                <span class="swatch-label-right">
+                  <span id="plateThemeName">OBSIDIAN</span>
+                  <input type="color" class="color-picker-sq" id="customPlateColor" value="#191e27" title="Pick custom plate color" aria-label="Custom plate color" />
                 </span>
               </div>
-              <div class="term-row">
-                <span class="row-label">MOVING COLOR</span>
-                <span class="row-dots" aria-hidden="true"></span>
-                <span class="kinetic-color-ctrl">
-                  <span id="kineticMovingHex">#38E8FF</span>
-                  <input type="color" class="color-picker-sq" id="kineticMovingColor" value="#38e8ff" title="Kinetic moving glow color" aria-label="Kinetic moving color" />
+              <div class="swatch-grid plate-swatch-grid" role="group" aria-label="Plate surface color">
+                <button type="button" class="swatch-btn active" data-plate-theme="obsidian" title="Obsidian — brushed dark steel">
+                  <span class="swatch-sq" style="background: #191e27;"></span>
+                  <span>OBSIDIAN</span>
+                </button>
+                <button type="button" class="swatch-btn" data-plate-theme="black" title="Pitch Black — matte pure black">
+                  <span class="swatch-sq" style="background: #040507;"></span>
+                  <span>BLACK</span>
+                </button>
+                <button type="button" class="swatch-btn" data-plate-theme="midnight" title="Midnight — deep anodized navy">
+                  <span class="swatch-sq" style="background: #0e192d;"></span>
+                  <span>MIDNIGHT</span>
+                </button>
+                <button type="button" class="swatch-btn" data-plate-theme="bronze" title="Bronze — dark aged bronze">
+                  <span class="swatch-sq" style="background: #261b13;"></span>
+                  <span>BRONZE</span>
+                </button>
+                <button type="button" class="swatch-btn" data-plate-theme="crimson" title="Oxblood — deep anodized burgundy">
+                  <span class="swatch-sq" style="background: #251016;"></span>
+                  <span>OXBLOOD</span>
+                </button>
+                <button type="button" class="swatch-btn" data-plate-theme="forest" title="Forest — deep emerald slate">
+                  <span class="swatch-sq" style="background: #0e221c;"></span>
+                  <span>FOREST</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="sandMaterialGroup" class="setting-item" data-search="sand material color quartz brass salt phosphor ember rose amethyst cobalt emerald onyx kinetic glow static moving">
+              <div class="term-section-line">
+                <span>SAND MATERIAL</span>
+                <span class="swatch-label-right">
+                  <span id="themeName">QUARTZ</span>
+                  <input type="color" class="color-picker-sq" id="customSandColor" value="#f2e5cc" title="Pick custom sand color" aria-label="Custom sand color" />
                 </span>
+              </div>
+              <div class="swatch-grid sand-swatch-grid" role="group" aria-label="Sand material color">
+                <button type="button" class="swatch-btn active" data-theme="quartz" title="Quartz — warm ivory">
+                  <span class="swatch-sq" style="background: #f2e5cc;"></span>
+                  <span>QUARTZ</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="brass" title="Brass — warm gold">
+                  <span class="swatch-sq" style="background: #e6b35c;"></span>
+                  <span>BRASS</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="salt" title="Salt — crisp white">
+                  <span class="swatch-sq" style="background: #eef3f8;"></span>
+                  <span>SALT</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="phosphor" title="Phosphor — luminous cyan">
+                  <span class="swatch-sq" style="background: #7cf7e4;"></span>
+                  <span>PHOSPHOR</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="ember" title="Ember — warm copper orange">
+                  <span class="swatch-sq" style="background: #ff6b35;"></span>
+                  <span>EMBER</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="rose" title="Rose — soft pink quartz">
+                  <span class="swatch-sq" style="background: #f48fb1;"></span>
+                  <span>ROSE</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="amethyst" title="Amethyst — violet crystal">
+                  <span class="swatch-sq" style="background: #b88cff;"></span>
+                  <span>AMETHYST</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="cobalt" title="Cobalt — bright azure">
+                  <span class="swatch-sq" style="background: #54a0ff;"></span>
+                  <span>COBALT</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="emerald" title="Emerald — crisp jade">
+                  <span class="swatch-sq" style="background: #4cd97b;"></span>
+                  <span>EMERALD</span>
+                </button>
+                <button type="button" class="swatch-btn" data-theme="onyx" title="Onyx — dark charcoal sand">
+                  <span class="swatch-sq" style="background: #1a1f28;"></span>
+                  <span>ONYX</span>
+                </button>
+                <button type="button" class="swatch-btn swatch-btn-wide" data-theme="kinetic" title="Kinetic — black sand on black plate, glows electric cyan when moving">
+                  <span class="swatch-main">
+                    <span class="swatch-sq swatch-sq-kinetic" id="kineticSwatchSq"></span>
+                    <span>KINETIC</span>
+                  </span>
+                  <span class="swatch-hint">[GLOW]</span>
+                </button>
+              </div>
+
+              <div id="kineticColorsGroup" class="term-subrow kinetic-colors-group" hidden>
+                <div class="term-row">
+                  <span class="row-label">STATIC COLOR</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <span class="kinetic-color-ctrl">
+                    <span id="kineticStaticHex">#040507</span>
+                    <input type="color" class="color-picker-sq" id="kineticStaticColor" value="#040507" title="Kinetic resting sand color" aria-label="Kinetic static color" />
+                  </span>
+                </div>
+                <div class="term-row">
+                  <span class="row-label">MOVING COLOR</span>
+                  <span class="row-dots" aria-hidden="true"></span>
+                  <span class="kinetic-color-ctrl">
+                    <span id="kineticMovingHex">#38E8FF</span>
+                    <input type="color" class="color-picker-sq" id="kineticMovingColor" value="#38e8ff" title="Kinetic moving glow color" aria-label="Kinetic moving color" />
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- TAB 4: PRESETS -->
-        <section class="term-pane" id="tabPresets" role="tabpanel" aria-labelledby="tabBtnPresets" hidden>
-          <div class="term-section-line">
-            <span>&gt; SELECT RESONANT MODE</span>
-            <span id="presetShapeLabel">SQUARE</span>
+        <!-- SECTION 04: PRESETS -->
+        <section class="term-section" id="secPresets" data-section="presets">
+          <button type="button" class="section-toggle" data-section-toggle="presets" aria-expanded="false">
+            <span class="section-caret" id="caretPresets">[+]</span>
+            <span class="section-title">04 // PRESETS</span>
+            <span class="row-dots" aria-hidden="true"></span>
+            <span class="section-summary" id="summaryPresets">STARBURST</span>
+          </button>
+          <div class="section-body" id="bodyPresets" hidden>
+            <div class="setting-item" data-search="presets pattern cross clover cathedral starburst labyrinth lattice filigree tapestry bullseye lotus rosette crown bloom mandala turbine kaleido">
+              <div class="term-section-line">
+                <span>&gt; SELECT RESONANT MODE</span>
+                <span id="presetShapeLabel">SQUARE</span>
+              </div>
+              <div class="preset-grid" id="presetGrid" role="group" aria-label="Chladni pattern presets"></div>
+            </div>
           </div>
-          <div class="preset-grid" id="presetGrid" role="group" aria-label="Chladni pattern presets"></div>
         </section>
+
+        <div class="filter-empty" id="filterEmpty" hidden>NO MATCHING SETTINGS</div>
       </div>
 
       <!-- Bottom-Left Now Playing / Spotify Dock -->
@@ -580,15 +644,21 @@
         <div class="term-row np-idle-bar" id="npIdleBar">
           <span class="row-label" id="npIdleLabel">SPOTIFY</span>
           <span class="row-dots" aria-hidden="true"></span>
-          <button type="button" class="row-action-btn np-idle-btn" id="btnSpotifySetup">CONNECT</button>
-          <button type="button" class="row-action-btn np-idle-btn" id="btnSpotifyDisconnectIdle" hidden>DISCONNECT</button>
+          <div class="np-idle-actions">
+            <button type="button" class="term-btn-inline np-edit-id-btn" id="btnSpotifyEditId" title="Edit saved Spotify Client ID" hidden>ID</button>
+            <button type="button" class="row-action-btn np-idle-btn" id="btnSpotifySetup">CONNECT</button>
+            <button type="button" class="row-action-btn np-idle-btn" id="btnSpotifyDisconnectIdle" hidden>DISCONNECT</button>
+          </div>
         </div>
 
         <!-- Inline PKCE Setup Box -->
         <div class="np-setup-box" id="npSetupBox" hidden>
           <div class="np-setup-head">
             <span>CONNECT SPOTIFY (PKCE)</span>
-            <button type="button" class="term-btn-inline" id="btnSpotifyCancel" aria-label="Close Spotify setup">X</button>
+            <div class="np-card-actions">
+              <button type="button" class="term-btn-inline" id="btnSpotifyClearId" title="Forget saved Spotify Client ID" hidden>CLEAR</button>
+              <button type="button" class="term-btn-inline" id="btnSpotifyCancel" aria-label="Close Spotify setup">X</button>
+            </div>
           </div>
           <div class="np-setup-form">
             <input type="text" class="term-input" id="spotifyClientIdInput" placeholder="SPOTIFY CLIENT ID" autocomplete="off" spellcheck="false" aria-label="Spotify Client ID" />

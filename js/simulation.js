@@ -210,13 +210,32 @@
     const pileCount = new Uint16Array(PILE_GRID * PILE_GRID);
 
     // Dynamic uniform spatial hash grid for real grain-to-grain collisions
-    let collGridW = Math.ceil((2 * plateHalfX) / GRAIN_DIAMETER);
-    let collGridH = Math.ceil((2 * plateHalfY) / GRAIN_DIAMETER);
+    let plateScale = 1.0;
+    let effGrainDiameter = GRAIN_DIAMETER;
+    let effGrainDiameterSq = GRAIN_DIAMETER_SQ;
+    let collCellSize = GRAIN_DIAMETER;
+    let collGridW = Math.ceil((2 * plateHalfX) / collCellSize);
+    let collGridH = Math.ceil((2 * plateHalfY) / collCellSize);
     let cellHead = new Int32Array(collGridW * collGridH);
     cellHead.fill(-1);
     const occupiedCells = new Int32Array(MAX_PARTICLES);
     const nextParticle = new Int32Array(MAX_PARTICLES);
     let collisionRelaxFrames = 0;
+
+    function syncCollisionGrid() {
+      effGrainDiameter = GRAIN_DIAMETER / plateScale;
+      effGrainDiameterSq = effGrainDiameter * effGrainDiameter;
+      // Keep cell size >= effGrainDiameter for exact 1-ring detection while bounding grid memory
+      collCellSize = Math.max(GRAIN_DIAMETER * 0.45, effGrainDiameter);
+      const nextGridW = Math.ceil((2 * plateHalfX) / collCellSize);
+      const nextGridH = Math.ceil((2 * plateHalfY) / collCellSize);
+      if (nextGridW !== collGridW || nextGridH !== collGridH) {
+        collGridW = nextGridW;
+        collGridH = nextGridH;
+        cellHead = new Int32Array(collGridW * collGridH);
+        cellHead.fill(-1);
+      }
+    }
 
     // Thermal metal PDE grids (256 x 256)
     const fieldSize = field.size;
@@ -342,14 +361,7 @@
       plateBoundX = shape === 'screen' ? plateHalfX - 0.012 : 0.985;
       plateBoundY = shape === 'screen' ? plateHalfY - 0.012 : 0.985;
 
-      const nextGridW = Math.ceil((2 * plateHalfX) / GRAIN_DIAMETER);
-      const nextGridH = Math.ceil((2 * plateHalfY) / GRAIN_DIAMETER);
-      if (nextGridW !== collGridW || nextGridH !== collGridH) {
-        collGridW = nextGridW;
-        collGridH = nextGridH;
-        cellHead = new Int32Array(collGridW * collGridH);
-        cellHead.fill(-1);
-      }
+      syncCollisionGrid();
 
       if (sizeChanged) {
         canvasW = targetW;
@@ -885,7 +897,8 @@
       const size = field.size;
       const cx = ((nx + plateHalfX) / (2 * plateHalfX)) * (size - 1);
       const cy = ((ny + plateHalfY) / (2 * plateHalfY)) * (size - 1);
-      const rad = size * 0.075;
+      const brushScale = 1 / Math.pow(plateScale, 0.7);
+      const rad = size * 0.075 * brushScale;
       const rad2 = rad * rad;
       const x0 = Math.max(0, Math.floor(cx - rad));
       const x1 = Math.min(size - 1, Math.ceil(cx + rad));
@@ -924,6 +937,8 @@
       }
 
       const batch = 180;
+      const brushScale = 1 / Math.pow(plateScale, 0.7);
+      const spread = 0.042 * brushScale;
       const trackMotion = themeKey === 'kinetic' || Boolean(artData && artColorMode === 'motion');
       const isShatter = Boolean(artData && artColorMode === 'shatter' && artData.artGrid);
       const tmpRgb = isShatter ? [0, 0, 0] : null;
@@ -931,8 +946,8 @@
         const i = sprinkleCursor;
         sprinkleCursor = (sprinkleCursor + 1) % activeCount;
 
-        const gx = ((rand() + rand() + rand()) - 1.5) * 0.042;
-        const gy = ((rand() + rand() + rand()) - 1.5) * 0.042;
+        const gx = ((rand() + rand() + rand()) - 1.5) * spread;
+        const gy = ((rand() + rand() + rand()) - 1.5) * spread;
         px[i] = nx + gx;
         py[i] = ny + gy;
         vx[i] = gx * 0.16;
@@ -957,7 +972,8 @@
         return;
       }
 
-      const radius = 0.135;
+      const brushScale = 1 / Math.pow(plateScale, 0.7);
+      const radius = 0.135 * brushScale;
       const radius2 = radius * radius;
       const clampedDvx = Math.max(-0.08, Math.min(0.08, dvx));
       const clampedDvy = Math.max(-0.08, Math.min(0.08, dvy));
@@ -986,7 +1002,7 @@
     function pulseImpulse(strength) {
       const s = Math.max(0, Math.min(2.5, strength));
       if (s <= 0.005) return;
-      const baseKick = 0.016 * s;
+      const baseKick = 0.016 * s * (1 / Math.pow(plateScale, 0.75));
       const trackMotion = themeKey === 'kinetic' || Boolean(artData && artColorMode === 'motion');
       const glowKick = Math.min(1, s * 0.92);
       const invHalfX = 1 / plateHalfX;
@@ -1011,7 +1027,8 @@
       const size = field.size;
       const ampGrid = field.ampGrid;
       const heatDrive = drive * (0.42 + 0.58 * resonanceLock) * (1 + visualPulse * 0.45);
-      const diffAlpha = Math.min(0.2, dt * 7.5);
+      const diffScale = Math.max(0.25, Math.min(1.8, 1 / (plateScale * plateScale)));
+      const diffAlpha = Math.min(0.22, dt * 7.5 * diffScale);
       const inv4 = 0.25;
       const stepCoord = 2 / (size - 1);
       const isCircle = shape === 'circle';
@@ -1064,7 +1081,7 @@
         const dx = px[j] - px[i];
         const dy = py[j] - py[i];
         const d2 = dx * dx + dy * dy;
-        if (d2 < GRAIN_DIAMETER_SQ) {
+        if (d2 < effGrainDiameterSq) {
           let nx;
           let ny;
           let dist;
@@ -1080,7 +1097,7 @@
             ny = dy * invD;
           }
 
-          const corr = 0.48 * (GRAIN_DIAMETER - dist);
+          const corr = 0.48 * (effGrainDiameter - dist);
           const sx = nx * corr;
           const sy = ny * corr;
           const nxi = px[i] - sx;
@@ -1122,7 +1139,7 @@
     }
 
     function resolveCollisions() {
-      const invCell = 1 / GRAIN_DIAMETER;
+      const invCell = 1 / collCellSize;
       const gw = collGridW;
       const maxX = gw - 1;
       const maxY = collGridH - 1;
@@ -1212,11 +1229,12 @@
 
       const vEff = isClassic ? v : (v <= 1 ? v : 1 + (v - 1) * 1.25);
       const dtScale = Math.max(0.25, Math.min(1.6, dt * 60));
+      const motionScale = 1 / Math.pow(plateScale, 0.85);
       const baseBounce = isClassic ? 0.022 : isCollisions ? 0.028 : 0.03;
       const baseDrift = isClassic ? 0.0046 : isCollisions ? 0.0065 : 0.0068;
       const bias = isCollisions ? convergeBias : 1.0;
-      const bounceGain = (baseBounce / Math.sqrt(bias)) * dtScale;
-      const driftGain = baseDrift * bias * dtScale;
+      const bounceGain = (baseBounce / Math.sqrt(bias)) * dtScale * motionScale;
+      const driftGain = baseDrift * bias * dtScale * motionScale;
       const avThreshold = isClassic ? 0.008 : 0.005;
       const velDamp = isClassic ? 0.45 : isCollisions ? 0.48 : 0.5;
 
@@ -1327,8 +1345,8 @@
             const pgx = cR - cL;
             const pgy = cD - cU;
             const invLen = 1 / (Math.hypot(pgx, pgy) + 2.5);
-            const pushMag = 0.0038 * excess * dtScale;
-            const jitterMag = 0.0018 * excess * dtScale;
+            const pushMag = 0.0038 * excess * dtScale * motionScale;
+            const jitterMag = 0.0018 * excess * dtScale * motionScale;
 
             nvx += -pgx * invLen * pushMag + (rand() - 0.5) * jitterMag;
             nvy += -pgy * invLen * pushMag + (rand() - 0.5) * jitterMag;
@@ -1476,7 +1494,7 @@
       const spatialGrid = isArtSpatial ? artData.brightArtGrid : null;
       const spatialSize = isArtSpatial ? (artData.artGridSize || 32) : 32;
       const spatialMax = spatialSize - 1;
-      const stampShoulders = sandPhysics === 'collisions' && activeCount <= 32000;
+      const stampShoulders = sandPhysics === 'collisions' && activeCount <= 32000 && plateScale <= 1.35;
 
       for (let i = 0; i < activeCount; i++) {
         const x = px[i];
@@ -1989,6 +2007,19 @@
       drive = Math.max(0, Math.min(4.5, nextDrive));
     }
 
+    function setPlateScale(nextScale) {
+      const clamped = Math.max(0.5, Math.min(2.5, Number.isFinite(nextScale) ? nextScale : 1.0));
+      plateScale = clamped;
+      syncCollisionGrid();
+      if (sandPhysics === 'collisions') {
+        collisionRelaxFrames = 8;
+      }
+    }
+
+    function getPlateScale() {
+      return plateScale;
+    }
+
     function setResonanceLock(lock) {
       resonanceLock = Math.max(0, Math.min(1, lock));
     }
@@ -2062,6 +2093,8 @@
       setShowField: setShowField,
       markFieldUpdated: markFieldUpdated,
       setDrive: setDrive,
+      setPlateScale: setPlateScale,
+      getPlateScale: getPlateScale,
       setResonanceLock: setResonanceLock,
       exportPNG: exportPNG,
       _debug: {
@@ -2076,7 +2109,8 @@
         grainG: grainG,
         grainB: grainB,
         tempGrid: tempGrid,
-        pileCount: pileCount
+        pileCount: pileCount,
+        getEffGrainDiameter: function () { return effGrainDiameter; }
       }
     };
   }
